@@ -1,3 +1,6 @@
+const dispatchBoard = document.getElementById('dispatchBoard');
+const countdownBar = document.getElementById('countdownBar');
+const routeTag = document.getElementById('routeTag');
 const weatherTemp = document.getElementById('weatherTemp');
 const dispatchTime = document.getElementById('dispatchTime');
 const countdownTimer = document.getElementById('countdownTimer');
@@ -47,6 +50,55 @@ function displayType(value) {
   const key = String(value || '').trim().toUpperCase();
   const code = key.split('-')[0].trim();
   return TYPE_LABELS[key] || TYPE_LABELS[code] || key || 'ALERT';
+}
+
+// Picks the board colour only. The type text itself is never changed here.
+function alertTone(type) {
+  const key = String(type || '').toUpperCase();
+  if (key === 'TEST') return 'test';
+  if (key.includes('EMS') || key.includes('MEDICAL')) return 'medical';
+  if (key.includes('ALM') || key.includes('ALARM')) return 'alarm';
+  return 'fire';
+}
+
+// Shrinks text until it fits its box, down to a readable minimum.
+function fitText(element, minScale, widthOnly = false) {
+  element.style.fontSize = '';
+  element.classList.remove('wrap');
+  const fits = () => element.scrollWidth <= element.clientWidth + 1 &&
+    (widthOnly || element.scrollHeight <= element.clientHeight + 1);
+  const base = parseFloat(getComputedStyle(element).fontSize);
+  for (let scale = 1; !fits() && scale > minScale; scale -= 0.05) {
+    element.style.fontSize = `${base * scale}px`;
+  }
+  return fits();
+}
+
+function fitAlertText() {
+  if (dispatchBoard.classList.contains('is-waiting')) return;
+  if (!fitText(dispatchAddress, 0.6, true)) dispatchAddress.classList.add('wrap');
+  dispatchBoard.classList.remove('long-info');
+  fitText(specialNotes, 0.6);
+  if (!fitText(incidentDetails, 0.75)) {
+    // Long narratives get a wider panel before the text gets any smaller.
+    dispatchBoard.classList.add('long-info');
+    fitText(specialNotes, 0.6);
+    fitText(incidentDetails, 0.45);
+  }
+}
+
+function renderUnits(value) {
+  const text = String(value || '').trim();
+  // Dispatch sends "RES1 614C". Keep names such as "Engine 2" in one piece.
+  const codesOnly = text.split(/[\s,;]+/).every((word) => /[A-Z]\d|\d[A-Z]/i.test(word));
+  const units = text.split(codesOnly ? /[\s,;]+/ : /[,;]+/).map((unit) => unit.trim()).filter(Boolean);
+  dispatchUnits.textContent = '';
+  for (const unit of units.length ? units : ['Units pending']) {
+    const chip = document.createElement('span');
+    chip.className = 'unit';
+    chip.textContent = unit;
+    dispatchUnits.appendChild(chip);
+  }
 }
 
 function displayPlaceName(place, units) {
@@ -116,6 +168,9 @@ function countdownText() {
 
 function updateCountdown() {
   countdownTimer.textContent = countdownText();
+  const sentAt = new Date(activeIncidentSent || '').getTime();
+  const left = Number.isFinite(sentAt) ? 1 - (Date.now() - sentAt) / ACTIVE911_TAKEOVER_DURATION_MS : 0;
+  countdownBar.style.transform = `scaleX(${Math.min(1, Math.max(0, left))})`;
 }
 
 function getAlertAudioContext() {
@@ -241,16 +296,23 @@ function imageSize(element) {
 function renderRecent(items) {
   recentList.innerHTML = '';
 
-  for (const item of items.slice(0, 5)) {
-    const card = document.createElement('div');
-    card.className = 'recent-item';
-    card.innerHTML = `
-      <div class="recent-type">${displayType(item.type)}</div>
-      <div class="recent-address">${item.address || '--'}</div>
-      <div class="recent-time">${formatDispatchTime(item.sent)}</div>
-    `;
+  const line = (className, text) => {
+    const element = document.createElement('div');
+    element.className = className;
+    element.textContent = text;
+    return element;
+  };
+
+  items.slice(0, 5).forEach((item, index) => {
+    const card = line('recent-item', '');
+    if (index === 0 && isAlertActive(item)) card.classList.add('current');
+    const top = line('recent-line', '');
+    top.appendChild(line('recent-type', displayType(item.type)));
+    top.appendChild(line('recent-time', formatDispatchTime(item.sent).replace(/:\d{2} /, ' ')));
+    card.appendChild(top);
+    card.appendChild(line('recent-address', item.address || '--'));
     recentList.appendChild(card);
-  }
+  });
 }
 
 async function loadWeather(incident) {
@@ -324,6 +386,10 @@ function setMapImages(incident) {
 }
 
 function setWaiting(message = 'Waiting for Active911 alert') {
+  dispatchBoard.classList.add('is-waiting');
+  dispatchBoard.classList.remove('is-new');
+  dispatchAddress.style.fontSize = '';
+  dispatchAddress.classList.remove('wrap');
   dispatchTime.textContent = '--';
   activeIncidentSent = '';
   currentWeatherIncident = null;
@@ -374,13 +440,15 @@ async function loadLatestAlert() {
       return;
     }
 
+    dispatchBoard.classList.remove('is-waiting');
     activeIncidentSent = latest.sent || '';
     updateCountdown();
     dispatchTime.textContent = formatDispatchTime(latest.sent);
     dispatchType.textContent = displayType(latest.type || latest.normalizedType || latest.rawType || latest.cadCode);
+    dispatchBoard.setAttribute('data-tone', alertTone(dispatchType.textContent));
     dispatchPlace.textContent = displayPlaceName(latest.businessName, latest.units);
     dispatchAddress.textContent = latest.address || 'Address unavailable';
-    dispatchUnits.textContent = latest.units || 'Units pending';
+    renderUnits(latest.units);
     incidentDetails.textContent = cleanIncidentDetails(
       latest.details ||
       latest.rawType ||
@@ -391,10 +459,13 @@ async function loadLatestAlert() {
     specialNotes.textContent = latest.specialNotes || '';
     specialNotes.classList.toggle('visible', Boolean(latest.specialNotes));
 
+    fitAlertText();
+
     currentWeatherIncident = latest;
     void loadWeather(latest);
 
     if (isNewRenderedAlert) {
+      dispatchBoard.classList.add('is-new');
       playAlertSound(alertId || alertKey);
     }
 
@@ -410,6 +481,9 @@ async function loadLatestAlert() {
   }
 }
 
+routeTag.textContent = `Route from Station ${routeStation()}`;
+window.addEventListener('resize', fitAlertText);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAlertText);
 loadLatestAlert();
 loadWeather();
 bindMapImageFallbacks();
