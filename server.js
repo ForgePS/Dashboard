@@ -2842,7 +2842,11 @@ async function buildActive911TakeoverPayload(recentLimit = 5) {
     }
 
     const payload = await response.json();
-    const alertRefs = extractAlertArray(payload).slice(0, recentLimit);
+    // Do not rely on the list arriving newest first. IDs increase over time, so take the
+    // highest IDs or a new call can be cut off by the limit.
+    const alertRefs = extractAlertArray(payload)
+      .sort((a, b) => (Number(b?.id) || 0) - (Number(a?.id) || 0))
+      .slice(0, recentLimit);
     const recent = [];
 
     for (const alertRef of alertRefs) {
@@ -2859,6 +2863,9 @@ async function buildActive911TakeoverPayload(recentLimit = 5) {
         recent.push(formatTakeoverIncident(incident));
       }
     }
+
+    // The alert pages treat recent[0] as the current call.
+    recent.sort((a, b) => new Date(b.sent).getTime() - new Date(a.sent).getTime());
 
     active911Debug.lastPollSuccessAt = nowIso();
     active911Debug.lastPollError = null;
