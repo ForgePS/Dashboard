@@ -1,0 +1,42 @@
+name: Send Test Alert
+
+# Shows a clearly marked TEST alert on one station's screens for up to 2 minutes.
+on:
+  workflow_dispatch:
+    inputs:
+      station:
+        description: Station to test (warn the crew first)
+        required: true
+        type: choice
+        options: ['1', '2', '3']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate with Workload Identity
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          create_credentials_file: false
+
+      - name: Send the test alert
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          STATION: ${{ inputs.station }}
+        run: |
+          set -euo pipefail
+          SENT_AT="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+          curl -fsS -X PATCH \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"fields\":{\"station\":{\"stringValue\":\"${STATION}\"},\"sentAt\":{\"stringValue\":\"${SENT_AT}\"}}}" \
+            "https://firestore.googleapis.com/v1/projects/firehouse-dashboards/databases/(default)/documents/dashboardRuntime/activeTestAlert" >/dev/null
+          echo "Test alert sent to Station ${STATION} at ${SENT_AT}"
