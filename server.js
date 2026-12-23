@@ -2916,6 +2916,77 @@ async function getCachedActive911TakeoverPayload(recentLimit = 5, force = false)
 }
 
 // ======================================================
+// STATION TEST ALERTS
+// ======================================================
+// The "Send Test Alert" GitHub workflow writes { station, sentAt } to this Firestore document.
+// Only that station's screens receive it, it never enters incident history, and a real call wins.
+
+const TEST_ALERT_DOC = 'activeTestAlert';
+const TEST_ALERT_MS = 2 * 60 * 1000;
+const TEST_ALERT_READ_TIMEOUT_MS = 1500;
+let testAlertCache = { loadedAt: 0, data: null };
+
+function stationFromScreenRequest(req) {
+  // Screens call the API from their own page, so the page address identifies the station.
+  let page;
+  try {
+    page = new URL(req.get('referer') || '');
+  } catch (err) {
+    return '';
+  }
+  const fromPath = page.pathname.match(/station([123])(?:\/|$)/i);
+  const station = page.searchParams.get('station') || (fromPath ? fromPath[1] : '');
+  return ['1', '2', '3'].includes(station) ? station : '';
+}
+
+async function loadTestAlert() {
+  if (!firestoreDb) return null;
+  if (Date.now() - testAlertCache.loadedAt < ACTIVE911_TAKEOVER_CACHE_MS) return testAlertCache.data;
+
+  testAlertCache = { ...testAlertCache, loadedAt: Date.now() };
+  let timer;
+  try {
+    const snapshot = await Promise.race([
+      firestoreDb.collection(ACTIVE911_CREDENTIALS_COLLECTION).doc(TEST_ALERT_DOC).get(),
+      new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('timed out')), TEST_ALERT_READ_TIMEOUT_MS);
+      })
+    ]);
+    testAlertCache.data = snapshot.exists ? snapshot.data() : null;
+  } catch (err) {
+    console.error('Test alert lookup failed:', err.message);
+    testAlertCache.data = null;
+  } finally {
+    clearTimeout(timer);
+  }
+  return testAlertCache.data;
+}
+
+async function withStationTestAlert(payload, station) {
+  if (!station) return payload;
+  if (payload.recent.some((item) => isIncidentWithinTakeoverWindow(item))) return payload;
+
+  const test = await loadTestAlert();
+  if (!test || String(test.station) !== station) return payload;
+  if (!isIncidentWithinTakeoverWindow({ id: 'test', sent: test.sentAt }, TEST_ALERT_MS)) return payload;
+
+  const alert = {
+    ...formatTakeoverIncident({
+      id: `test-${test.sentAt}`,
+      type: 'TEST',
+      address: 'TEST ALERT - NOT A REAL CALL',
+      units: `STATION ${station} TEST`,
+      latitude: HORN_LAKE_WEATHER.lat,
+      longitude: HORN_LAKE_WEATHER.lon,
+      sent: test.sentAt
+    }),
+    details: 'This is a test of the station alert screen. No response is needed.',
+    specialNotes: ''
+  };
+  return { ...payload, recent: [alert, ...payload.recent] };
+}
+
+// ======================================================
 // HYDRANT CONFIG
 // ======================================================
 
@@ -3287,7 +3358,7 @@ app.get('/api/latest', async (req, res) => {
 
 app.get('/api/active911-takeover', async (req, res) => {
   const dashboard = await getCachedActive911TakeoverPayload(5, String(req.query.force || '').toLowerCase() === 'true');
-  res.json(dashboard);
+  res.json(await withStationTestAlert(dashboard, stationFromScreenRequest(req)));
 });
 
 app.get('/api/signage-playlist', async (req, res) => {
