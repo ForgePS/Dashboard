@@ -4,69 +4,79 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Active911 Alert Takeover</title>
-  <link rel="stylesheet" href="/active911.css?v=8" />
+  <link rel="stylesheet" href="/active911.css?v=9" />
 </head>
 <body>
-  <main class="dispatch-board">
-    <header class="dispatch-header">
-      <div class="dispatch-time">
-        <div class="label">Dispatched</div>
-        <div id="dispatchTime" class="time">--</div>
-        <div id="countdownTimer" class="countdown">Clears in --</div>
-      </div>
-
-      <div class="dispatch-title">
-        <h1 id="dispatchType">Waiting</h1>
-        <div id="dispatchPlace" class="place-name"></div>
+  <main id="dispatchBoard" class="board is-waiting">
+    <header class="hero">
+      <div class="hero-main">
+        <div class="hero-top">
+          <h1 id="dispatchType">Waiting</h1>
+          <div id="dispatchPlace" class="place-name"></div>
+        </div>
         <div id="dispatchAddress" class="address">Waiting for Active911 alert</div>
         <div id="dispatchUnits" class="units">--</div>
       </div>
 
-      <img class="logo" src="/horn-lake-logo.png" alt="Horn Lake Fire Department" />
-
-      <div class="weather">
-        <div><strong id="weatherTemp">--</strong> <span id="weatherSummary">Live feed</span></div>
-        <div id="windText">Active911 connected</div>
-        <div id="updatedText">Last Updated --</div>
+      <div class="hero-side">
+        <div class="time-block">
+          <div class="label">Dispatched</div>
+          <div id="dispatchTime" class="time">--</div>
+          <div id="countdownTimer" class="countdown">Clears in --</div>
+        </div>
+        <div class="weather">
+          <div class="weather-now"><strong id="weatherTemp">--</strong> <span id="weatherSummary">Live feed</span></div>
+          <div id="windText">Active911 connected</div>
+        </div>
+        <img class="logo" src="/horn-lake-logo.png" alt="Horn Lake Fire Department" />
       </div>
+
+      <div class="progress"><div id="countdownBar" class="progress-bar"></div></div>
     </header>
 
     <section class="main-grid">
-      <aside class="panel recent-panel">
-        <h2>Last 5 Incidents</h2>
-        <div id="recentList" class="recent-list"></div>
-      </aside>
+      <article class="card info-panel">
+        <h2>Incident Information</h2>
+        <div id="incidentDetails" class="details-box">Waiting for incident information.</div>
+        <div id="specialNotes" class="special-notes"></div>
+      </article>
 
-      <section class="center-stack">
-        <article class="image-card">
-          <img id="streetViewImage" alt="Street view facing address" />
-          <div class="map-fallback">Street View waiting for coordinates.</div>
-        </article>
+      <article class="card image-card">
+        <img id="streetViewImage" alt="Street view facing address" />
+        <div class="map-fallback">Street View unavailable for this address</div>
+        <div class="tag">Street View</div>
+      </article>
 
-        <article class="panel info-panel">
-          <h2>Incident Information</h2>
-          <div class="info-stack">
-            <div id="incidentDetails" class="details-box">Waiting for incident information.</div>
-            <div id="specialNotes" class="special-notes"></div>
-          </div>
-        </article>
-      </section>
-
-      <section class="right-stack">
-        <article class="map-card">
-          <img id="satelliteImage" alt="Satellite map with hydrants" />
-          <div class="map-fallback">Satellite map waiting for coordinates.</div>
-        </article>
-
-        <article class="map-card">
+      <section class="map-stack">
+        <article class="card map-card">
           <img id="routeImage" alt="Station route map" />
-          <div class="map-fallback">Route map waiting for coordinates.</div>
+          <div class="map-fallback">Route map unavailable</div>
+          <div id="routeTag" class="tag">Route</div>
+        </article>
+
+        <article class="card map-card">
+          <img id="satelliteImage" alt="Satellite map with hydrants" />
+          <div class="map-fallback">Satellite map unavailable</div>
+          <div class="tag">Hydrants</div>
         </article>
       </section>
     </section>
+
+    <section class="standby">
+      <img src="/horn-lake-logo.png" alt="" />
+      <div>Ready for the next call</div>
+    </section>
+
+    <footer class="recent-panel">
+      <div class="recent-head">
+        <h2>Last 5 Incidents</h2>
+        <div id="updatedText">Last Updated --</div>
+      </div>
+      <div id="recentList" class="recent-list"></div>
+    </footer>
   </main>
 
   <script src="/active911-config.js?v=2"></script>
-  <script src="/active911.js?v=13"></script>
+  <script src="/active911.js?v=14"></script>
 </body>
 </html>
