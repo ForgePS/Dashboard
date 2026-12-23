@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,8 +57,13 @@ def token() -> str:
 def api_get(path: str) -> dict:
     url = f'https://api.cms.mvix.com/api/v1/org/{path.lstrip("/")}'
     req = urllib.request.Request(url, headers={'Authorization': token(), 'Accept': 'application/json'})
-    with urllib.request.urlopen(req) as response:
-        return json.loads(response.read().decode())
+    try:
+        with urllib.request.urlopen(req, timeout=60) as response:
+            return json.loads(response.read().decode())
+    except urllib.error.HTTPError as err:
+        if err.code in (401, 403):
+            sys.exit(f'MVIX rejected MVIX_ACCESS_TOKEN (HTTP {err.code}). It may be expired; save a new one.')
+        raise
 
 
 def sniff_extension(data: bytes, fallback: str = '.bin') -> str:
@@ -157,11 +163,35 @@ def export_camera_page(title: str, media_id: int, attrs: dict) -> str:
     return '/' + filename.replace('.html', '')
 
 
+def load_playlist() -> dict:
+    if not PLAYLIST_FILE.exists():
+        return {}
+    return json.loads(PLAYLIST_FILE.read_text(encoding='utf-8'))
+
+
+def merge_repo_slots(slots: list[dict], previous: list[dict]) -> list[dict]:
+    """Keep slides added in this repo (no mvixMediaId), each after the slide it followed."""
+    merged = list(slots)
+    anchor = None
+    for slot in previous:
+        if slot.get('mvixMediaId'):
+            if any(item.get('mvixMediaId') == slot['mvixMediaId'] for item in merged):
+                anchor = slot['mvixMediaId']
+            continue
+        index = next((i + 1 for i, item in enumerate(merged) if item.get('mvixMediaId') == anchor), 0) if anchor else 0
+        while index < len(merged) and not merged[index].get('mvixMediaId'):
+            index += 1
+        merged.insert(index, slot)
+    return merged
+
+
 def main() -> None:
     MEDIA_DIR.mkdir(parents=True, exist_ok=True)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     schedule = api_get(f'schedule/{SCHEDULE_ID}')
+    if not schedule.get('scheduleContent'):
+        sys.exit(f'MVIX returned no slides for schedule {SCHEDULE_ID}; keeping the current playlist.')
     snapshot = {
         'scheduleId': schedule.get('id'),
         'title': schedule.get('title'),
@@ -233,6 +263,9 @@ def main() -> None:
 
         slots.append(slot)
 
+    previous = load_playlist()
+    slots = merge_repo_slots(slots, previous.get('slots') or [])
+
     playlist = {
         'scheduleId': str(SCHEDULE_ID),
         'title': schedule.get('title'),
@@ -246,6 +279,10 @@ def main() -> None:
         },
         'slots': slots,
     }
+
+    # Keep the old timestamp when nothing changed, so the nightly job does not commit and deploy.
+    if {**playlist, 'exportedAt': None} == {**previous, 'exportedAt': None}:
+        playlist['exportedAt'] = previous.get('exportedAt')
 
     PLAYLIST_FILE.write_text(json.dumps(playlist, indent=2) + '\n', encoding='utf-8')
     print(f'Wrote {PLAYLIST_FILE} with {len(slots)} slots')
