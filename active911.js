@@ -15,7 +15,7 @@ const streetViewImage = document.getElementById('streetViewImage');
 const satelliteImage = document.getElementById('satelliteImage');
 const routeImage = document.getElementById('routeImage');
 const ACTIVE911_TAKEOVER_DURATION_MS =
-  (window.ACTIVE911_CONFIG?.takeoverMs) ||
+  ((window.ACTIVE911_CONFIG && window.ACTIVE911_CONFIG.takeoverMs)) ||
   Number(new URLSearchParams(window.location.search).get('durationMinutes') || 5) * 60 * 1000;
 const ALERT_SOUND_ENABLED = new URLSearchParams(window.location.search).get('sound') !== '0';
 let activeIncidentSent = '';
@@ -99,7 +99,7 @@ function shouldAutoReturn() {
 }
 
 function isAlertActive(incident) {
-  const sentAt = new Date(incident?.sent || '').getTime();
+  const sentAt = new Date((incident && incident.sent) || '').getTime();
   return Number.isFinite(sentAt) && Date.now() - sentAt <= ACTIVE911_TAKEOVER_DURATION_MS;
 }
 
@@ -198,23 +198,23 @@ function routeStation() {
   const fromQuery = params.get('station');
   const path = window.location.pathname.toLowerCase();
 
-  if (fromQuery === '2' || fromQuery?.toLowerCase() === 'station2' || path.includes('station2')) return '2';
-  if (fromQuery === '3' || fromQuery?.toLowerCase() === 'station3' || path.includes('station3')) return '3';
+  if (fromQuery === '2' || (fromQuery && fromQuery.toLowerCase()) === 'station2' || path.includes('station2')) return '2';
+  if (fromQuery === '3' || (fromQuery && fromQuery.toLowerCase()) === 'station3' || path.includes('station3')) return '3';
   return '1';
 }
 
 function hasCoordinates(incident) {
-  return incident?.latitude && incident?.longitude;
+  return (incident && incident.latitude) && (incident && incident.longitude);
 }
 
 function mapQuery(incident) {
   const params = new URLSearchParams();
 
-  if (incident?.address) {
+  if ((incident && incident.address)) {
     params.set('address', incident.address);
   }
 
-  if (incident?.latitude && incident?.longitude) {
+  if ((incident && incident.latitude) && (incident && incident.longitude)) {
     params.set('lat', incident.latitude);
     params.set('lon', incident.longitude);
   }
@@ -278,7 +278,7 @@ async function loadWeather(incident) {
 function showMapFallback(img) {
   img.style.display = 'none';
   const fallback = img.nextElementSibling;
-  if (fallback?.classList.contains('map-fallback')) {
+  if ((fallback && fallback.classList.contains('map-fallback'))) {
     fallback.style.display = 'grid';
   }
 }
@@ -286,7 +286,7 @@ function showMapFallback(img) {
 function resetMapImage(img) {
   img.style.display = 'block';
   const fallback = img.nextElementSibling;
-  if (fallback?.classList.contains('map-fallback')) {
+  if ((fallback && fallback.classList.contains('map-fallback'))) {
     fallback.style.display = 'none';
   }
 }
