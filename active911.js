@@ -74,9 +74,22 @@ function fitText(element, minScale, widthOnly = false) {
   return fits();
 }
 
+// One large line if possible, otherwise two lines. The address is never cut off.
+function fitAddress() {
+  if (fitText(dispatchAddress, 0.7, true)) return;
+  dispatchAddress.style.fontSize = '';
+  dispatchAddress.classList.add('wrap');
+  const base = parseFloat(getComputedStyle(dispatchAddress).fontSize);
+  for (let scale = 0.8; scale > 0.3; scale -= 0.05) {
+    const size = base * scale;
+    dispatchAddress.style.fontSize = `${size}px`;
+    if (dispatchAddress.offsetHeight <= size * 1.1 * 2 + 2) return;
+  }
+}
+
 function fitAlertText() {
   if (dispatchBoard.classList.contains('is-waiting')) return;
-  if (!fitText(dispatchAddress, 0.6, true)) dispatchAddress.classList.add('wrap');
+  fitAddress();
   dispatchBoard.classList.remove('long-info');
   fitText(specialNotes, 0.6);
   if (!fitText(incidentDetails, 0.75)) {

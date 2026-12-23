@@ -1,7 +1,7 @@
-@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("/fonts/barlow-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("/fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("/fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 800; font-display: swap; src: url("/fonts/inter-latin-800-normal.woff2") format("woff2"); }
 
 /* 1rem is 1% of the screen width, so the board looks the same on 720p, 1080p and 4K TVs. */
 html {
@@ -9,21 +9,25 @@ html {
   font-size: min(1vw, 1.7778vh);
 }
 
+/* Colours follow the Forge Responder dark theme. */
 :root {
-  --bg: #0b0f14;
-  --card: #151b23;
-  --line: #27303c;
+  --bg: #111827;
+  --card: #1f2937;
+  --line: rgba(209, 213, 219, 0.16);
   --text: #ffffff;
-  --muted: #a9b6c6;
-  --accent: #d4202a;
-  --accent-deep: #8f0f18;
+  --body: #e5e7eb;
+  --muted: #9ca3af;
+  --brand: #25a194;
+  --brand-text: #66cbbf;
+  --tone: #dc2626;
+  --tone-text: #ffffff;
 }
 
 /* Colour only groups the calls. The call type text is always shown as dispatched. */
-.board[data-tone="medical"] { --accent: #1668d6; --accent-deep: #0c3f8a; }
-.board[data-tone="alarm"] { --accent: #c2540a; --accent-deep: #7e3203; }
-.board[data-tone="test"] { --accent: #6d4bd1; --accent-deep: #432a8c; }
-.board.is-waiting { --accent: #2b3644; --accent-deep: #1a222c; }
+.board[data-tone="medical"] { --tone: #2563eb; }
+.board[data-tone="alarm"] { --tone: #ff9f29; --tone-text: #1a1206; }
+.board[data-tone="test"] { --tone: #6b7280; }
+.board.is-waiting { --tone: #25a194; --tone-text: #ffffff; }
 
 * {
   box-sizing: border-box;
@@ -33,7 +37,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Barlow", Arial, Helvetica, sans-serif;
+  font-family: "Inter", Arial, Helvetica, sans-serif;
   font-weight: 500;
   overflow: hidden;
 }
@@ -46,24 +50,12 @@ body {
   background: var(--bg);
 }
 
-h1,
-h2,
-.address,
-.place-name,
-.units,
-.time,
-.recent-type {
-  font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
-  font-weight: 700;
-}
-
 h2,
 .label {
   margin: 0;
-  color: var(--muted);
-  font-family: "Barlow", Arial, sans-serif;
-  font-size: 1.05rem;
-  font-weight: 600;
+  color: var(--brand-text);
+  font-size: 1.1rem;
+  font-weight: 700;
 }
 
 /* Header: what, where, who */
@@ -72,11 +64,12 @@ h2,
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2rem;
-  padding: 1.3rem 1.8rem 1.7rem;
-  background: linear-gradient(100deg, var(--accent) 0%, var(--accent-deep) 100%);
+  padding: 1.3rem 1.6rem 1.7rem;
+  border-bottom: 0.1rem solid var(--line);
+  background: var(--card);
 }
 
-.board.is-new .hero {
+.board.is-new h1 {
   animation: arrive 0.9s ease-in-out 4;
 }
 
@@ -90,21 +83,27 @@ h2,
 
 .hero-top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
 }
 
 h1 {
   margin: 0;
   flex: none;
-  font-size: 3.4rem;
-  line-height: 1;
+  padding: 0.45rem 1.2rem 0.5rem;
+  border-radius: 0.6rem;
+  background: var(--tone);
+  color: var(--tone-text);
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.15;
   text-transform: uppercase;
 }
 
 .place-name {
   min-width: 0;
   margin-left: 1.4rem;
-  font-size: 2.2rem;
+  color: var(--body);
+  font-size: 1.8rem;
   font-weight: 600;
   text-transform: uppercase;
   white-space: nowrap;
@@ -113,19 +112,18 @@ h1 {
 }
 
 .address {
-  margin-top: 0.3rem;
-  font-size: 5.6rem;
-  line-height: 1;
+  margin-top: 0.7rem;
+  font-size: 4.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
 .address.wrap {
   white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .units {
@@ -139,11 +137,12 @@ h1 {
 .unit {
   margin-left: 0.6rem;
   padding: 0.35rem 1rem 0.45rem;
-  border-radius: 0.4rem;
-  background: #fff;
-  color: #10151c;
-  font-size: 2.1rem;
-  line-height: 1.1;
+  border-radius: 0.6rem;
+  background: #1c7f73;
+  color: #fff;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
   margin-bottom: 0.6rem;
   text-transform: uppercase;
 }
@@ -157,18 +156,17 @@ h1 {
   text-align: right;
 }
 
-.hero .label {
-  color: rgba(255, 255, 255, 0.85);
-}
-
 .time {
-  font-size: 3.2rem;
-  line-height: 1.05;
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   white-space: nowrap;
 }
 
 .countdown,
 .weather {
+  color: var(--body);
   font-size: 1.25rem;
   font-weight: 600;
   white-space: nowrap;
@@ -198,13 +196,13 @@ h1 {
   right: 0;
   bottom: 0;
   height: 0.45rem;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--line);
 }
 
 .progress-bar {
   width: 100%;
   height: 100%;
-  background: #fff;
+  background: var(--brand);
   transform-origin: left center;
   transform: scaleX(0);
 }
@@ -235,7 +233,8 @@ h1 {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: 0.7rem;
+  border: 0.1rem solid var(--line);
+  border-radius: 0.85rem;
   background: var(--card);
 }
 
@@ -254,8 +253,8 @@ h1 {
   top: 0.7rem;
   left: 0.7rem;
   padding: 0.3rem 0.8rem 0.35rem;
-  border-radius: 0.4rem;
-  background: rgba(11, 15, 20, 0.86);
+  border-radius: 0.6rem;
+  background: var(--card);
   font-size: 1.1rem;
   font-weight: 600;
 }
@@ -284,8 +283,9 @@ h1 {
   flex: 1 1 0;
   min-height: 0;
   margin-top: 0.7rem;
-  font-size: 2.1rem;
-  line-height: 1.28;
+  color: var(--body);
+  font-size: 1.85rem;
+  line-height: 1.35;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
@@ -297,10 +297,10 @@ h1 {
   margin-top: 1rem;
   padding: 0.9rem 1.1rem 1rem;
   overflow: hidden;
-  border-radius: 0.5rem;
-  background: #ffd23f;
-  color: #16130a;
-  font-size: 1.6rem;
+  border-radius: 0.6rem;
+  background: #ff9f29;
+  color: #1a1206;
+  font-size: 1.45rem;
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -344,12 +344,13 @@ h1 {
 .recent-item {
   min-width: 0;
   padding: 0.6rem 0.9rem 0.7rem;
-  border-radius: 0.5rem;
+  border: 0.1rem solid var(--line);
+  border-radius: 0.85rem;
   background: var(--card);
 }
 
 .recent-item.current {
-  background: var(--accent-deep);
+  border: 0.2rem solid var(--tone);
 }
 
 .recent-line {
@@ -360,8 +361,9 @@ h1 {
 
 .recent-type {
   min-width: 0;
-  font-size: 1.55rem;
-  line-height: 1.15;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.3;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
@@ -372,16 +374,13 @@ h1 {
   flex: none;
   margin-left: 0.6rem;
   color: var(--muted);
-  font-size: 1.1rem;
-}
-
-.recent-item.current .recent-time {
-  color: #fff;
+  font-size: 1rem;
 }
 
 .recent-address {
   margin-top: 0.15rem;
-  font-size: 1.2rem;
+  color: var(--body);
+  font-size: 1.1rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -421,7 +420,7 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .board.is-new .hero { animation: none; }
+  .board.is-new h1 { animation: none; }
 }
 
 /* Phones and tablets held upright */
