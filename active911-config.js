@@ -1,5 +1,5 @@
 (function initActive911Config(global) {
-  const params = new URLSearchParams(global.location?.search || '');
+  const params = new URLSearchParams((global.location && global.location.search) || '');
   const fromQuery = Number(params.get('takeoverMinutes') || params.get('durationMinutes'));
   const takeoverMinutes = Number.isFinite(fromQuery) && fromQuery > 0 ? fromQuery : 5;
 

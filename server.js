@@ -26,6 +26,44 @@ app.use((req, res, next) => {
   next();
 });
 
+// Which browser each station screen uses, and whether its scripts run (feedAt keeps updating).
+// In memory only: it resets when the server restarts.
+const SCREEN_PAGE_PATTERN = /^\/(?:mvix|signage|station[123]|ipad)(?:\/|$)/i;
+const MAX_TRACKED_SCREENS = 60;
+const screenActivity = new Map();
+
+function trackScreen(req, pageUrl, field) {
+  const fromPath = pageUrl.pathname.match(/station([123])(?:\/|$)/i);
+  const station = pageUrl.searchParams.get('station') || (fromPath ? fromPath[1] : '');
+  if (!['1', '2', '3'].includes(station) || !SCREEN_PAGE_PATTERN.test(pageUrl.pathname)) return;
+
+  const page = pageUrl.pathname.slice(0, 60);
+  const userAgent = String(req.get('user-agent') || '').slice(0, 300);
+  const key = `${station}|${page}|${userAgent}`;
+  const entry = screenActivity.get(key) || { station, page, userAgent, pageAt: null, feedAt: null };
+  entry[field] = new Date().toISOString();
+  screenActivity.delete(key);
+  screenActivity.set(key, entry);
+  if (screenActivity.size > MAX_TRACKED_SCREENS) screenActivity.delete(screenActivity.keys().next().value);
+}
+
+app.use((req, res, next) => {
+  try {
+    if (req.path === '/api/active911-takeover') {
+      if (req.get('referer')) trackScreen(req, new URL(req.get('referer')), 'feedAt');
+    } else if (req.method === 'GET' && SCREEN_PAGE_PATTERN.test(req.path)) {
+      trackScreen(req, new URL(req.originalUrl, 'http://localhost'), 'pageAt');
+    }
+  } catch (err) {
+    // Never let tracking affect a station screen.
+  }
+  next();
+});
+
+app.get('/api/screen-status', (req, res) => {
+  res.json({ ok: true, now: new Date().toISOString(), screens: [...screenActivity.values()].reverse() });
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname));
 

@@ -95,7 +95,7 @@
   }
 
   function alertTokenFor(latest) {
-    return `${latest?.id || ''}|${latest?.sent || ''}`;
+    return `${(latest && latest.id) || ''}|${(latest && latest.sent) || ''}`;
   }
 
   function alreadyHandledAlert(alertToken) {
@@ -123,7 +123,7 @@
   }
 
   function isEligibleActiveAlert(latest) {
-    if (!latest?.id || !latest?.sent) return false;
+    if (!(latest && latest.id) || !(latest && latest.sent)) return false;
     const sentAt = new Date(latest.sent).getTime();
     if (!Number.isFinite(sentAt)) return false;
     const age = Date.now() - sentAt;

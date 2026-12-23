@@ -172,7 +172,7 @@ function scheduleNext() {
   const slot = slots[slotIndex % slots.length];
   showSlot(slot);
   slotIndex = (slotIndex + 1) % slots.length;
-  writeRotationState(slots[slotIndex % slots.length]?.id || '');
+  writeRotationState((slots[slotIndex % slots.length] && slots[slotIndex % slots.length].id) || '');
 
   const durationMs = Math.max(10, Number(slot.durationSeconds || 45)) * 1000;
   rotationTimer = setTimeout(scheduleNext, durationMs);
@@ -197,7 +197,7 @@ function buildRotation(mode, signageSlots) {
 
 async function refreshPlaylist({ preservePosition = true } = {}) {
   const station = resolveStation();
-  const previousId = slots[slotIndex % slots.length]?.id || '';
+  const previousId = (slots[slotIndex % slots.length] && slots[slotIndex % slots.length].id) || '';
   const signageSlots = currentMode === 'mvix-only' ? [] : await loadSignageSlots(station);
   const nextSlots = buildRotation(currentMode, signageSlots);
 
