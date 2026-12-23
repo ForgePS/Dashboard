@@ -26,6 +26,9 @@ gcloud services enable \
   run.googleapis.com \
   cloudbuild.googleapis.com \
   artifactregistry.googleapis.com \
+  serviceusage.googleapis.com \
+  secretmanager.googleapis.com \
+  firebasehosting.googleapis.com \
   --project="$PROJECT_ID"
 
 if ! gcloud iam workload-identity-pools describe "$POOL_ID" --location=global --project="$PROJECT_ID" >/dev/null 2>&1; then
@@ -47,6 +50,10 @@ if ! gcloud iam workload-identity-pools providers describe "$PROVIDER_ID" \
     --attribute-condition="assertion.repository_owner == 'ForgePS'"
 fi
 
+# serviceUsageConsumer: firebase-tools checks that each API is enabled and bills
+# those requests to this project; without it deploys stop with a serviceusage 403.
+# secretmanager.viewer: firebase-tools looks up the version of each secret bound to
+# the function. It can read secret metadata, not secret values.
 echo "==> Granting deploy roles to ${SA_EMAIL}"
 for ROLE in \
   roles/firebase.admin \
@@ -55,7 +62,9 @@ for ROLE in \
   roles/iam.serviceAccountUser \
   roles/storage.admin \
   roles/cloudbuild.builds.editor \
-  roles/artifactregistry.writer; do
+  roles/artifactregistry.writer \
+  roles/serviceusage.serviceUsageConsumer \
+  roles/secretmanager.viewer; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" \
     --member="serviceAccount:${SA_EMAIL}" \
     --role="$ROLE" \
