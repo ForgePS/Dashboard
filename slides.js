@@ -48,8 +48,17 @@ function fitSlide(box, max = 1) {
   }
 }
 
-function startSlide({ api, forceFirst = false, refreshMs = 30000, refreshWhenStale = false, render, fit }) {
+function startSlide({ api, forceFirst = false, refreshMs = 30000, refreshWhenStale = false, initial = null, usable = () => true, render, fit }) {
   let hasData = false;
+
+  function show(data, saved) {
+    render(data);
+    hasData = true;
+    if (fit) fit();
+    document.body.classList.toggle('is-stale', saved);
+    setText('statusText', saved ? 'Showing saved data' : 'Live data');
+    setText('updatedText', `Updated ${data.updatedLabel || '--'}`);
+  }
 
   async function refresh(force) {
     try {
@@ -58,22 +67,26 @@ function startSlide({ api, forceFirst = false, refreshMs = 30000, refreshWhenSta
       const response = await fetch(`${api}?${params}`, { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      if (!data.ok) throw new Error(data.error || 'No data');
+      /* Some feeds answer ok with a placeholder when their source is down. */
+      if (!data.ok || !usable(data)) throw new Error(data.error || 'No data');
 
-      render(data);
-      hasData = true;
-      if (fit) fit();
-      document.body.classList.toggle('is-stale', Boolean(data.stale));
-      setText('statusText', data.stale ? 'Showing saved data' : 'Live data');
-      setText('updatedText', `Updated ${data.updatedLabel || '--'}`);
+      show(data, Boolean(data.stale));
       return data;
     } catch (err) {
       console.error('Slide update failed:', err);
       document.body.classList.add('is-stale');
+      if (!hasData) {
+        document.querySelectorAll('#slideBody, .panel-list').forEach((box) => {
+          box.innerHTML = emptyMarkup('Not available right now', 'This slide will fill in when the data is back.');
+        });
+      }
       setText('statusText', hasData ? 'Update failed, showing last data' : 'Data not available');
       return null;
     }
   }
+
+  /* A copy saved in the page shows first and counts as saved data until the feed answers. */
+  if (initial?.ok) show(initial, true);
 
   refresh(forceFirst).then((data) => {
     if (refreshWhenStale && data?.stale) refresh(true);

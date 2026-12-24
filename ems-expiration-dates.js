@@ -26,6 +26,7 @@ const body = document.getElementById('slideBody');
 startSlide({
   api: '/api/ems-expiration-dates',
   forceFirst: true,
+  usable: (data) => !data.error || data.section?.rows?.length > 0,
   fit: () => fitSlide(body, 1.4),
   render(data) {
     const people = (data.section?.rows || []).map((row) => ({

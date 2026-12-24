@@ -48,14 +48,11 @@ function renderRoster(data) {
       </div>
     </div>
   ` : emptyMarkup('Roster not available');
-  fitRoster();
 }
-
-/* The server puts the last roster in the page so the slide is never blank. */
-if (window.__ROSTER_BOOTSTRAP__?.ok) renderRoster(window.__ROSTER_BOOTSTRAP__);
 
 startSlide({
   api: '/api/daily-roster',
+  initial: window.__ROSTER_BOOTSTRAP__, /* the server puts the last roster in the page */
   fit: fitRoster,
   render: renderRoster,
   refreshWhenStale: true

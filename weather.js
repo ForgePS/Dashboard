@@ -9,10 +9,13 @@ function formatTime(value) {
   return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
+const forecastDate = (value) => new Date(`${value}T12:00:00`);
+const isToday = (value) => forecastDate(value).toDateString() === new Date().toDateString();
+
 function dayName(value) {
-  const date = new Date(`${value}T12:00:00`);
+  const date = forecastDate(value);
   if (Number.isNaN(date.getTime())) return 'Forecast';
-  if (date.toDateString() === new Date().toDateString()) return 'Today';
+  if (isToday(value)) return 'Today';
   return date.toLocaleDateString('en-US', { weekday: 'long' });
 }
 
@@ -36,8 +39,11 @@ function forecastMarkup(day) {
 startSlide({
   api: '/api/weather',
   refreshMs: 5 * 60 * 1000,
+  usable: (data) => data.source !== 'fallback',
   render(data) {
     const current = data.current || {};
+    /* The first forecast day can be tomorrow, so match today by date. */
+    const today = (data.forecast || []).find((day) => isToday(day.date));
     setText('temperature', degree(current.temp ?? data.temp));
     setText('condition', current.condition || data.condition || 'Current weather');
     setText('feelsLike', `Feels like ${degree(current.feelsLike)}`);
@@ -55,7 +61,7 @@ startSlide({
     setText('currentPrecip', inch(current.precipitationIn));
     setText('precip12', inch(current.precipitation12In));
     setText('precip24', inch(current.precipitation24In));
-    setText('rainChance', unit(data.forecast?.[0]?.precipitationProbability, '%'));
+    setText('rainChance', unit(today?.precipitationProbability, '%'));
     setText('airQuality', current.airQualityLabel || '--');
     document.getElementById('forecast').innerHTML = (data.forecast || []).slice(0, 3).map(forecastMarkup).join('');
   }

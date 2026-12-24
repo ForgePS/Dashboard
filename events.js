@@ -42,6 +42,7 @@ const body = document.getElementById('slideBody');
 
 startSlide({
   api: '/api/events',
+  usable: (data) => data.connected !== false,
   fit: () => fitSlide(body, 1.15),
   render(data) {
     const events = data.events || [];

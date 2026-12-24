@@ -48,6 +48,7 @@ const body = document.getElementById('slideBody');
 startSlide({
   api: '/api/training-schedule',
   forceFirst: true,
+  usable: (data) => !data.error || data.section?.rows?.length > 0,
   fit: () => fitSlide(body, 1.15),
   render(data) {
     const rows = data.section?.rows || [];

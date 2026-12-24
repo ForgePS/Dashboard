@@ -36,6 +36,8 @@ const oosList = document.getElementById('oosList');
 startSlide({
   api: '/api/live-document',
   forceFirst: true,
+  /* With no saved sheet, the server sends a built-in example list. Only real sheet data has rawRows. */
+  usable: (data) => !data.error || Array.isArray(data.rawRows),
   fit() {
     fitSlide(unitList, 1.1);
     fitSlide(oosList, 1.1);
