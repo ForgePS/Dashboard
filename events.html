@@ -4,47 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Events</title>
-  <link rel="stylesheet" href="/events.css?v=7" />
+  <link rel="stylesheet" href="/slides.css?v=1" />
 </head>
 <body>
-  <main class="events-page">
-    <header class="events-header">
-      <div class="brand">
-        <img src="/horn-lake-logo.png" alt="Horn Lake Fire Department" />
-        <div>
-          <div class="kicker">Horn Lake Fire Department</div>
-          <h1>Events</h1>
-        </div>
+  <main class="slide">
+    <header class="slide-head">
+      <img src="/horn-lake-logo.png" alt="Horn Lake Fire Department" />
+      <div class="slide-title">
+        <h1>Upcoming Events</h1>
+        <p>Horn Lake Fire Department</p>
       </div>
-      <div class="status">
-        <div><span class="live-dot"></span><span id="statusText">Connecting events</span></div>
-        <div id="updatedText">Last Updated --</div>
+      <div id="slideCounts" class="slide-counts"></div>
+      <div class="slide-status">
+        <div><span class="live-dot"></span><span id="statusText">Connecting</span></div>
+        <div id="updatedText"></div>
       </div>
     </header>
 
-    <aside class="event-stats">
-        <div class="stat-card red">
-          <span>Upcoming</span>
-          <strong id="upcomingCount">--</strong>
-        </div>
-        <div class="stat-card gold">
-          <span>This Month</span>
-          <strong id="monthCount">--</strong>
-        </div>
-        <div class="stat-card blue">
-          <span>Next Event</span>
-          <strong id="nextEventDate">--</strong>
-        </div>
-    </aside>
-
-    <section class="events-board">
-      <div class="board-head">
-        <h2>Upcoming Events</h2>
-      </div>
-      <div id="eventList" class="event-list"></div>
-    </section>
+    <section id="slideBody" class="slide-body"></section>
   </main>
 
-  <script src="/events.js?v=7"></script>
+  <script src="/slides.js?v=1"></script>
+  <script src="/events.js?v=8"></script>
 </body>
 </html>

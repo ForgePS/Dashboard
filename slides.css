@@ -1,0 +1,670 @@
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("/fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 800; font-display: swap; src: url("/fonts/inter-latin-800-normal.woff2") format("woff2"); }
+
+/* Shared Forge Responder theme for the station slides.
+   1rem is 1% of the screen width, so slides look the same on 720p, 1080p and 4K TVs. */
+html {
+  font-size: 1vw;
+  font-size: min(1vw, 1.7778vh);
+}
+
+:root {
+  --bg: #111827;
+  --card: #1f2937;
+  --inset: #283445;
+  --line: rgba(209, 213, 219, 0.16);
+  --text: #ffffff;
+  --body: #e5e7eb;
+  --muted: #a7afbb;
+  --brand: #25a194;
+  --brand-text: #66cbbf;
+  --good: #1c7f73;
+  --warn: #ff9f29;
+  --bad: #dc2626;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", Arial, Helvetica, sans-serif;
+  font-weight: 500;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.slide {
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* Header */
+.slide-head {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  padding: 0.9rem 1.6rem;
+  border-bottom: 0.35rem solid var(--brand);
+  background: var(--card);
+}
+
+.slide-head img {
+  width: 5.4rem;
+  height: 5.4rem;
+  object-fit: contain;
+}
+
+.slide-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.slide-title h1 {
+  font-size: 3.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.slide-title p {
+  color: var(--brand-text);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.slide-counts {
+  display: flex;
+  gap: 0.8rem;
+}
+
+.count {
+  min-width: 7.5rem;
+  padding: 0.45rem 1rem 0.55rem;
+  border: 0.1rem solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--inset);
+  text-align: center;
+}
+
+.count strong {
+  display: block;
+  font-size: 2.3rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.count span {
+  color: var(--body);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.count.good { border-color: var(--good); background: var(--good); }
+.count.warn { border-color: var(--warn); background: var(--warn); color: #1a1206; }
+.count.warn span { color: inherit; }
+.count.bad { border-color: var(--bad); background: var(--bad); }
+
+.slide-status {
+  min-width: 15rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.is-stale .live-dot { background: var(--warn); }
+
+/* Body. Pages size their content in em, so fitSlide() can shrink a long list until it all fits. */
+.slide-body {
+  min-height: 0;
+  padding: 0.9rem 1rem;
+  font-size: 1rem;
+  overflow: hidden;
+}
+
+.card {
+  border: 0.1rem solid var(--line);
+  border-radius: 0.85em;
+  background: var(--card);
+}
+
+.pill {
+  display: inline-block;
+  flex: none;
+  padding: 0.25em 0.75em;
+  border-radius: 0.5em;
+  background: #4b5563;
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pill.good { background: var(--good); }
+.pill.warn { background: var(--warn); color: #1a1206; }
+.pill.bad { background: var(--bad); }
+
+.empty {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  gap: 0.5rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.empty strong {
+  font-size: 2.6rem;
+  font-weight: 700;
+}
+
+.empty span {
+  color: var(--muted);
+  font-size: 1.5rem;
+}
+
+/* Training schedule: one section per course */
+.courses {
+  display: grid;
+  gap: 0.8em;
+  align-content: start;
+}
+
+.course {
+  display: grid;
+  grid-template-columns: 22em minmax(0, 1fr);
+  gap: 1.2em;
+  padding: 1em 1.2em;
+}
+
+.course h2 {
+  font-size: 2em;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.course-date {
+  margin-top: 0.25em;
+  color: var(--brand-text);
+  font-size: 1.5em;
+  font-weight: 600;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6em;
+  align-content: center;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  padding: 0.65em 0.8em;
+  border-radius: 0.6em;
+  background: var(--inset);
+}
+
+.person strong {
+  min-width: 0;
+  font-size: 1.35em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.person small {
+  display: block;
+  color: var(--warn);
+  font-size: 0.72em;
+}
+
+.person .pill { font-size: 0.95em; }
+
+/* Many courses: two columns, with the course name above its people */
+.courses.many {
+  display: block;
+  columns: 2;
+  column-gap: 0.8em;
+}
+
+.courses.many .course {
+  display: block;
+  margin-bottom: 0.7em;
+  padding: 0.7em 0.9em;
+  break-inside: avoid;
+}
+
+.courses.many .course-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.courses.many .people {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4em;
+  margin-top: 0.4em;
+}
+
+.courses.many .person { padding: 0.35em 0.6em; }
+
+/* Events */
+.events {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: 0.9em;
+}
+
+.event {
+  display: grid;
+  grid-template-columns: 8.5em minmax(0, 1fr);
+  gap: 1.3em;
+  padding: 1.2em;
+  align-items: start;
+}
+
+.event-date {
+  padding: 0.7em 0.3em;
+  border-radius: 0.6em;
+  background: var(--good);
+  text-align: center;
+}
+
+.event-date span {
+  display: block;
+  font-size: 1.4em;
+  font-weight: 700;
+}
+
+.event-date strong {
+  display: block;
+  font-size: 3em;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.event-date strong.long { font-size: 1.9em; line-height: 1.5; }
+
+.event h2 {
+  font-size: 2.1em;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.event-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 0.6em;
+}
+
+.event dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.3em 0.9em;
+  margin: 0.7em 0 0;
+  font-size: 1.4em;
+  line-height: 1.35;
+}
+
+.event dt { color: var(--brand-text); font-weight: 600; }
+.event dd { margin: 0; color: var(--body); overflow-wrap: anywhere; }
+
+/* Unit status and out of service equipment */
+.oos {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.panel {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.panel > h2 {
+  color: var(--brand-text);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.panel-list {
+  min-height: 0;
+  font-size: 1rem;
+  overflow: hidden;
+}
+
+.units {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6em;
+  align-content: start;
+}
+
+.unit {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  min-height: 4.7em;
+  padding: 0.45em 0.9em;
+}
+
+.unit > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.unit h3 {
+  font-size: 1.75em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.unit p {
+  color: var(--muted);
+  font-size: 1.2em;
+  line-height: 1.3;
+}
+
+.unit .pill { font-size: 1.2em; }
+.unit.is-bad { border-color: var(--bad); }
+
+.items {
+  display: grid;
+  gap: 0.6em;
+  align-content: start;
+}
+
+.item {
+  padding: 0.8em 1em;
+  border-color: var(--bad);
+}
+
+.item h3 { font-size: 1.7em; font-weight: 700; line-height: 1.2; }
+.item p { color: var(--body); font-size: 1.3em; line-height: 1.35; }
+.item small { color: var(--muted); font-size: 1.1em; }
+
+/* EMS expiration dates */
+.certs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 22), auto);
+  gap: 0.28em 0.9em;
+}
+
+.cert-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9.6em 9.6em;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 2.02em;
+  padding: 0 0.15em 0 0.6em;
+  border-radius: 0.45em;
+  background: var(--card);
+}
+
+.cert-row > strong {
+  font-size: 1.18em;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.cert {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3em;
+  padding: 0.2em 0.45em;
+  border-radius: 0.4em;
+  color: var(--body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cert span { font-size: 0.8em; opacity: 0.75; }
+.cert b { font-weight: 700; }
+.cert.warn { background: var(--warn); color: #1a1206; }
+.cert.bad { background: var(--bad); color: #fff; }
+.cert.warn span, .cert.bad span { opacity: 1; }
+
+/* Daily roster */
+.roster {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.9em;
+}
+
+.roster-top {
+  display: flex;
+  gap: 0.9em;
+}
+
+.roster-top .rig {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
+}
+
+.roster-top .seats {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+}
+
+.roster-top .seat { flex: 1; }
+
+.roster-stations {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 0.9em;
+  align-content: start;
+}
+
+.station {
+  display: grid;
+  gap: 0.8em;
+  align-content: start;
+}
+
+.station > h2 {
+  color: var(--brand-text);
+  font-size: 1.6em;
+  font-weight: 700;
+}
+
+.rig { padding: 0.7em 0.9em 0.9em; }
+
+.rig h3 {
+  font-size: 1.75em;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.seats {
+  display: grid;
+  gap: 0.4em;
+  margin-top: 0.35em;
+}
+
+.roster-top .seats { margin-top: 0; }
+
+.seat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  padding: 0.5em 0.8em;
+  border-radius: 0.5em;
+  background: var(--inset);
+}
+
+.seat strong {
+  min-width: 0;
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.seat span {
+  flex: none;
+  color: var(--muted);
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.seat.vacant {
+  background: rgba(220, 38, 38, 0.22);
+  box-shadow: inset 0 0 0 0.1em var(--bad);
+}
+
+.seat.vacant span { color: #fecaca; }
+.seat.trade { box-shadow: inset 0 0 0 0.1em var(--warn); }
+
+.support-title {
+  margin-top: 0.5em;
+  color: var(--warn);
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+/* Weather */
+.weather {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 27rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.9rem;
+}
+
+.now {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.6rem;
+}
+
+.now .temp {
+  font-size: 11rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.now .condition { margin-top: 0.8rem; font-size: 2.6rem; font-weight: 700; line-height: 1.15; }
+.now p { margin-top: 0.7rem; color: var(--body); font-size: 1.8rem; }
+
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+}
+
+.metric { padding: 1.1rem 1.4rem; }
+
+.metric h2 {
+  color: var(--brand-text);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.metric dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  margin: 0.6rem 0 0;
+  font-size: 1.95rem;
+  line-height: 1.35;
+}
+
+.metric dt { color: var(--body); }
+.metric dd { margin: 0; font-weight: 700; text-align: right; }
+
+.forecast {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.forecast-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 1rem;
+  padding: 1.1rem 1.4rem;
+}
+
+.forecast-card h2 { font-size: 1.9rem; font-weight: 700; }
+.forecast-card strong { font-size: 2.5rem; font-weight: 800; }
+.forecast-card strong small { color: var(--muted); font-size: 0.72em; font-weight: 600; }
+.forecast-card p { color: var(--body); font-size: 1.4rem; }
+.forecast-card p:last-child { text-align: right; }
+
+/* Phones: scroll instead of fitting one screen */
+@media (max-width: 800px) and (orientation: portrait) {
+  html { font-size: 11px; }
+  body { overflow: auto; }
+
+  .slide,
+  .events,
+  .oos,
+  .weather,
+  .roster { height: auto; min-height: 0; display: block; }
+
+  .slide { min-height: 100vh; }
+  .slide-head { flex-wrap: wrap; }
+  .slide-title { flex-basis: 70%; }
+  .slide-title h1 { font-size: 2.4rem; }
+  .slide-status { min-width: 0; text-align: left; }
+  .courses.many { columns: 1; }
+  .slide-body, .panel-list { overflow: visible; }
+  .panel, .card { margin-bottom: 0.9rem; }
+
+  .course,
+  .people,
+  .courses.many .people,
+  .units,
+  .metrics,
+  .forecast,
+  .roster-stations { grid-template-columns: minmax(0, 1fr); }
+
+  .certs { display: block; }
+  .cert-row { margin-bottom: 0.4em; }
+}
