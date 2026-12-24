@@ -1,83 +1,57 @@
-const numberFormat = new Intl.NumberFormat('en-US');
+const MAX_EVENTS = 9;
 
-function displayCategory(value) {
-  const clean = String(value || '').trim();
-  return clean.toUpperCase() === 'DEPARTMENT EVENT' ? '' : clean;
+function dateMarkup(event) {
+  const label = clean(event.dateLabel);
+  const match = label.match(/^([A-Za-z]{3,})\s+(\d.*)$/);
+  if (!match) return `<div class="event-date"><strong class="long">${escapeHtml(label || 'TBD')}</strong></div>`;
+  return `<div class="event-date"><span>${escapeHtml(match[1])}</span><strong class="${match[2].length > 2 ? 'long' : ''}">${escapeHtml(match[2])}</strong></div>`;
 }
 
-function setText(id, value) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = value;
-}
-
-function eventMonthMatches(event) {
-  const now = new Date();
-  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  return event.monthKey === currentMonth;
-}
-
-function eventCard(event) {
-  const category = displayCategory(event.category);
+function eventMarkup(event) {
+  const category = clean(event.category).toUpperCase() === 'DEPARTMENT EVENT' ? '' : clean(event.category);
+  const status = clean(event.status) || 'Scheduled';
+  const tone = /cancel/i.test(status) ? 'bad' : /postpone|tentative|pending/i.test(status) ? 'warn' : 'good';
   const details = [
-    ['Date', event.dateLabel],
     ['Time', event.time],
     ['Location', event.location],
-    ['Contact', event.owner]
-  ].filter(([, value]) => value && value !== '--');
+    ['Contact', event.owner],
+    ['Notes', event.notes]
+  ].filter(([, value]) => clean(value));
 
   return `
-    <article class="event-card">
-      <div class="event-card-top">
-        <div class="event-date">${category}</div>
-        <div class="event-status">${event.status || 'Scheduled'}</div>
-      </div>
-      <h3>${event.title || 'Untitled Event'}</h3>
-      <div class="event-details">
-        ${details.map(([label, value]) => `
-          <div class="event-line"><span>${label}</span><strong>${value}</strong></div>
-        `).join('')}
-        ${event.notes ? `<div class="event-line notes"><span>Notes</span><strong>${event.notes}</strong></div>` : ''}
+    <article class="card event">
+      ${dateMarkup(event)}
+      <div>
+        <h2>${escapeHtml(event.title || 'Untitled Event')}</h2>
+        <div class="event-tags">
+          <span class="pill ${tone}">${escapeHtml(status)}</span>
+          ${category ? `<span class="pill">${escapeHtml(category)}</span>` : ''}
+        </div>
+        <dl>${details.map(([label, value]) => `<dt>${label}</dt><dd>${escapeHtml(value)}</dd>`).join('')}</dl>
       </div>
     </article>
   `;
 }
 
-function renderEvents(data) {
-  const events = data.events || [];
-  const list = document.getElementById('eventList');
-
-  setText(
-    'statusText',
-    data.stale
-      ? 'Showing cached data'
-      : data.connected
-        ? 'Live events feed connected'
-        : 'Events page ready'
-  );
-  setText('updatedText', `Last Updated ${data.updatedLabel || '--'}`);
-  setText('upcomingCount', numberFormat.format(events.length));
-  setText('monthCount', numberFormat.format(events.filter(eventMonthMatches).length));
-  setText('nextEventDate', events[0]?.startDateLabel || events[0]?.dateLabel || '--');
-
-  if (!list) return;
-  list.innerHTML = events.length
-    ? events.slice(0, 9).map(eventCard).join('')
-    : '<article class="event-card"><h3>No Events Listed</h3><p>Connect a Google Sheet feed to show live events.</p></article>';
+function isThisMonth(event) {
+  const now = new Date();
+  return event.monthKey === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
-async function refreshEvents() {
-  try {
-    const response = await fetch('/api/events?ts=' + Date.now(), { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Events HTTP ${response.status}`);
+const body = document.getElementById('slideBody');
 
-    const data = await response.json();
-    if (!data.ok) throw new Error(data.error || 'Events response failed');
+startSlide({
+  api: '/api/events',
+  fit: () => fitSlide(body, 1.15),
+  render(data) {
+    const events = data.events || [];
+    const shown = events.slice(0, MAX_EVENTS);
+    const counts = [['Upcoming', events.length], ['This month', events.filter(isThisMonth).length]];
+    if (events.length > MAX_EVENTS) counts.push(['Not shown', events.length - MAX_EVENTS]);
 
-    renderEvents(data);
-  } catch (err) {
-    setText('statusText', `Events update failed: ${err.message}`);
+    renderCounts(counts);
+    body.innerHTML = shown.length
+      ? `<div class="events" style="--cols:${shown.length === 1 ? 1 : shown.length > 4 ? 3 : 2}">${shown.map(eventMarkup).join('')}</div>`
+      : emptyMarkup('No upcoming events', 'New events show here when they are added to the events sheet.');
   }
-}
-
-refreshEvents();
-setInterval(refreshEvents, 30000);
+});

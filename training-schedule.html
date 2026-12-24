@@ -4,44 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Training Schedule</title>
-  <link rel="stylesheet" href="/live-document.css?v=7" />
+  <link rel="stylesheet" href="/slides.css?v=1" />
 </head>
-<body class="training-schedule-display">
-  <main class="doc-page">
-    <header class="doc-header">
-      <div class="brand">
-        <img src="/horn-lake-logo.png" alt="Horn Lake Fire Department" />
-        <div>
-          <div class="kicker">Horn Lake Fire Department</div>
-          <h1>Training Schedule</h1>
-          <div id="documentDate" class="subline">Loading schedule</div>
-        </div>
+<body>
+  <main class="slide">
+    <header class="slide-head">
+      <img src="/horn-lake-logo.png" alt="Horn Lake Fire Department" />
+      <div class="slide-title">
+        <h1>Training Schedule</h1>
+        <p>Horn Lake Fire Department</p>
       </div>
-      <div class="status">
+      <div id="slideCounts" class="slide-counts"></div>
+      <div class="slide-status">
         <div><span class="live-dot"></span><span id="statusText">Connecting</span></div>
-        <div id="updatedText">Last Updated --</div>
+        <div id="updatedText"></div>
       </div>
     </header>
 
-    <section class="doc-grid single-grid">
-      <article class="panel wide">
-        <div class="panel-head">
-          <h2 id="sectionTitle">Training Schedule</h2>
-        </div>
-        <div id="sectionTable" class="table-wrap"></div>
-      </article>
-    </section>
+    <section id="slideBody" class="slide-body"></section>
   </main>
 
-  <script>
-    window.DISPLAY_CONFIG = {
-      title: 'Training Schedule',
-      apiPath: '/api/training-schedule',
-      layout: {
-        twoColumnAfter: 12
-      }
-    };
-  </script>
-  <script src="/document-section.js?v=2"></script>
+  <script src="/slides.js?v=1"></script>
+  <script src="/training-schedule.js?v=1"></script>
 </body>
 </html>
