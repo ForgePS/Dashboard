@@ -267,19 +267,33 @@ function buildUrl(baseUrl, params) {
 // TIME HELPERS
 // ======================================================
 
+// Creating a formatter is slow and analytics uses these for every call, so each is made once.
+const CENTRAL_DATE_TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: TIME_ZONE,
+  month: '2-digit',
+  day: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: true
+});
+const CENTRAL_OFFSET_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: TIME_ZONE,
+  timeZoneName: 'shortOffset',
+  hour: '2-digit'
+});
+const CENTRAL_MONTH_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit'
+});
+
 function formatCentralDateTime(value) {
   if (!value) return '';
 
-  return new Date(value).toLocaleString('en-US', {
-    timeZone: TIME_ZONE,
-    month: '2-digit',
-    day: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true
-  });
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Invalid Date' : CENTRAL_DATE_TIME_FORMAT.format(date);
 }
 
 function nowIso() {
@@ -325,11 +339,9 @@ function parseCentralDateTime(value) {
     Number(second)
   ));
 
-  const centralParts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TIME_ZONE,
-    timeZoneName: 'shortOffset',
-    hour: '2-digit'
-  }).formatToParts(utcGuess);
+  if (Number.isNaN(utcGuess.getTime())) return utcGuess;
+
+  const centralParts = CENTRAL_OFFSET_FORMAT.formatToParts(utcGuess);
   const offset = centralParts.find((part) => part.type === 'timeZoneName')?.value || 'GMT-6';
   const offsetMatch = offset.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/);
 
@@ -342,11 +354,7 @@ function parseCentralDateTime(value) {
 }
 
 function getCentralMonthParts(value) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit'
-  }).formatToParts(value);
+  const parts = CENTRAL_MONTH_FORMAT.formatToParts(value);
 
   const year = parts.find((part) => part.type === 'year')?.value;
   const month = parts.find((part) => part.type === 'month')?.value;
@@ -2769,21 +2777,74 @@ async function buildAnalyticsDashboard(recentLimit = 5) {
   };
 }
 
-async function getCachedAnalyticsDashboard(recentLimit = 5, force = false) {
-  const now = Date.now();
-  if (!force && analyticsDashboardCache.data && now - analyticsDashboardCache.loadedAt < ANALYTICS_DASHBOARD_CACHE_MS) {
-    return {
-      ...analyticsDashboardCache.data,
-      cached: true
-    };
+const ANALYTICS_CACHE_COLLECTION = 'dashboardCache';
+const ANALYTICS_CACHE_DOC = 'analytics';
+let analyticsRefresh = null;
+
+// The last totals are also kept in Firestore, so a server that just started has something to show.
+async function loadSavedAnalyticsDashboard() {
+  if (!firestoreDb) return null;
+
+  try {
+    const doc = await firestoreDb.collection(ANALYTICS_CACHE_COLLECTION).doc(ANALYTICS_CACHE_DOC).get();
+    return doc.exists ? JSON.parse(doc.data().json) : null;
+  } catch (err) {
+    console.error('Failed to load saved analytics:', err.message);
+    return null;
+  }
+}
+
+async function saveAnalyticsDashboard(data) {
+  if (!firestoreDb) return;
+
+  try {
+    await firestoreDb.collection(ANALYTICS_CACHE_COLLECTION).doc(ANALYTICS_CACHE_DOC).set({
+      json: JSON.stringify(data),
+      savedAt: FieldValue.serverTimestamp()
+    });
+  } catch (err) {
+    console.error('Failed to save analytics:', err.message);
+  }
+}
+
+async function buildAndCacheAnalyticsDashboard(recentLimit) {
+  const data = await buildAnalyticsDashboard(recentLimit);
+  // No live rows means Firestore could not be read, and totals without them would be far too low.
+  if (firestoreDb && !data.historicalCsv.liveIncidentRows) {
+    return analyticsDashboardCache.data || (await loadSavedAnalyticsDashboard()) || data;
   }
 
-  const data = await buildAnalyticsDashboard(recentLimit);
-  analyticsDashboardCache = {
-    loadedAt: Date.now(),
-    data
-  };
+  analyticsDashboardCache = { loadedAt: Date.now(), data };
+  await saveAnalyticsDashboard(data);
   return data;
+}
+
+function refreshAnalyticsDashboard(recentLimit) {
+  if (!analyticsRefresh) {
+    analyticsRefresh = buildAndCacheAnalyticsDashboard(recentLimit).finally(() => {
+      analyticsRefresh = null;
+    });
+    analyticsRefresh.catch((err) => console.error('Analytics refresh failed:', err.message));
+  }
+  return analyticsRefresh;
+}
+
+// A station TV shows analytics for 30 seconds and a refresh can take most of that,
+// so it gets the last totals right away and the refreshed ones the next time it asks.
+async function getCachedAnalyticsDashboard(recentLimit = 5, force = false) {
+  if (force) return refreshAnalyticsDashboard(recentLimit);
+
+  const isStale = Date.now() - analyticsDashboardCache.loadedAt >= ANALYTICS_DASHBOARD_CACHE_MS;
+  const refresh = isStale ? refreshAnalyticsDashboard(recentLimit) : null;
+
+  if (!analyticsDashboardCache.data) {
+    const saved = await loadSavedAnalyticsDashboard();
+    if (!analyticsDashboardCache.data && saved) analyticsDashboardCache = { loadedAt: 0, data: saved };
+  }
+
+  return analyticsDashboardCache.data
+    ? { ...analyticsDashboardCache.data, cached: true }
+    : refresh;
 }
 
 function normalizeAddressKey(value) {
@@ -5601,6 +5662,7 @@ function startBackgroundWork() {
   warmDailyRosterCache();
   prefetchDailyRoster();
   setInterval(prefetchDailyRoster, DAILY_ROSTER_REFRESH_MS);
+  getCachedAnalyticsDashboard().catch(() => {}); // the refresh logs its own errors
 
   if (ACTIVE911_POLLING_ENABLED && (active911AccessToken || active911RefreshToken || firestoreDb)) {
     pollActive911();
