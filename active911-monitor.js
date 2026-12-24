@@ -30,13 +30,13 @@
   function applyBadgeLayout(el) {
     el.style.setProperty('top', 'auto', 'important');
     el.style.setProperty('left', 'auto', 'important');
-    el.style.setProperty('right', '18px', 'important');
-    el.style.setProperty('bottom', '18px', 'important');
-    el.style.setProperty('padding', '6px 12px', 'important');
-    el.style.setProperty('font-size', '12px', 'important');
+    el.style.setProperty('right', '0.9vw', 'important');
+    el.style.setProperty('bottom', '0.25vw', 'important');
+    el.style.setProperty('padding', '0.15vw 0.7vw', 'important');
+    el.style.setProperty('font-size', 'max(10px, 0.62vw)', 'important');
     el.style.setProperty('border-width', '1px', 'important');
     el.style.setProperty('letter-spacing', '0.5px', 'important');
-    el.style.setProperty('box-shadow', '0 6px 18px rgba(0, 0, 0, 0.4)', 'important');
+    el.style.setProperty('box-shadow', 'none', 'important');
   }
 
   function ensureBadge() {

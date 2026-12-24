@@ -1,32 +1,12 @@
-const CATEGORY_ORDER = [
-  'MEDICAL - Medical',
-  'FIRE - Fire',
-  'NOEMERG - No Emergency',
-  'HAZSIT - Hazardous Situation',
-  'PUBSERV - Public Service',
-  'UNCATEGORIZED - Uncategorized',
-  'LAWENFORCE - Law Enforcement Support'
+const CALL_TYPES = [
+  ['MEDICAL - Medical', 'Medical', 'ems'],
+  ['FIRE - Fire', 'Fire', 'fire'],
+  ['NOEMERG - No Emergency', 'No emergency', 'other'],
+  ['LAWENFORCE - Law Enforcement Support', 'Law enforcement', 'other'],
+  ['PUBSERV - Public Service', 'Public service', 'other'],
+  ['HAZSIT - Hazardous Situation', 'Hazardous situation', 'other'],
+  ['UNCATEGORIZED - Uncategorized', 'Uncategorized', 'other']
 ];
-
-const CATEGORY_COLORS = {
-  'MEDICAL - Medical': '#2f80ed',
-  'FIRE - Fire': '#e74c3c',
-  'NOEMERG - No Emergency': '#9aa4b2',
-  'HAZSIT - Hazardous Situation': '#f2b84b',
-  'PUBSERV - Public Service': '#2eb872',
-  'UNCATEGORIZED - Uncategorized': '#8e7cc3',
-  'LAWENFORCE - Law Enforcement Support': '#35b7c8'
-};
-
-const CATEGORY_LABELS = {
-  'MEDICAL - Medical': 'MEDICAL',
-  'FIRE - Fire': 'FIRE',
-  'NOEMERG - No Emergency': 'NO EMERGENCY',
-  'HAZSIT - Hazardous Situation': 'HAZARDOUS SITUATION',
-  'PUBSERV - Public Service': 'PUBLIC SERVICE',
-  'UNCATEGORIZED - Uncategorized': 'UNCATEGORIZED',
-  'LAWENFORCE - Law Enforcement Support': 'LAW ENFORCEMENT SUPPORT'
-};
 
 const numberFormat = new Intl.NumberFormat('en-US');
 const ACTIVE911_TAKEOVER_DURATION_MS =
@@ -34,232 +14,142 @@ const ACTIVE911_TAKEOVER_DURATION_MS =
   Number(new URLSearchParams(window.location.search).get('takeoverMinutes') || 5) * 60 * 1000;
 const ANALYTICS_TAKEOVER_ENABLED =
   new URLSearchParams(window.location.search).get('takeover') === '1';
-let dailyChart;
 let lastTakeoverAlertId = sessionStorage.getItem('lastTakeoverAlertId') || '';
 
-function setText(id, value) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = value;
+const formatCount = (value) => numberFormat.format(Number(value || 0));
+const element = (id) => document.getElementById(id);
+
+function renderKpis(totals) {
+  const share = (value) => `${Number(value || 0)}% of calls`;
+  const tiles = [
+    ['Total calls', totals.total, '', ''],
+    ['EMS', totals.ems, share(totals.emsPercent), 'ems'],
+    ['Fire', totals.fire, share(totals.firePercent), 'fire'],
+    ['Other', totals.other, share(totals.otherPercent), 'other']
+  ];
+  element('kpis').innerHTML = tiles.map(([label, value, detail, tone]) => `
+    <article class="card kpi">
+      <div class="kpi-label">${tone ? `<i class="swatch ${tone}"></i>` : ''}${label}</div>
+      <div class="kpi-value"><strong>${formatCount(value)}</strong><span>${detail}</span></div>
+    </article>
+  `).join('');
 }
 
-function setWidth(id, percent) {
-  const el = document.getElementById(id);
-  if (el) el.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+function niceStep(max) {
+  const rough = Math.max(1, max / 5);
+  const power = 10 ** Math.floor(Math.log10(rough));
+  return Math.max(1, [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= rough));
 }
 
-function formatCount(value) {
-  return numberFormat.format(Number(value || 0));
-}
-
-function getTypeCount(typeCounts, category) {
-  return Number(typeCounts?.[category] || 0);
-}
-
-function renderKpis(data) {
-  const totals = data.totals || {};
-  const oldestLabel = data.dateRange?.oldestLabel
-    ? String(data.dateRange.oldestLabel).split(',')[0]
-    : 'First alarm date';
-
-  setText('totalCalls', formatCount(totals.total));
-  setText('fireCalls', formatCount(totals.fire));
-  setText('emsCalls', formatCount(totals.ems));
-  setText('otherCalls', formatCount(totals.other));
-  setText('firePercent', `${Number(totals.firePercent || 0)}% of calls`);
-  setText('emsPercent', `${Number(totals.emsPercent || 0)}% of calls`);
-  setText('otherPercent', `${Number(totals.otherPercent || 0)}% of calls`);
-
-  setText('fireSplitValue', `${formatCount(totals.fire)} (${Number(totals.firePercent || 0)}%)`);
-  setText('emsSplitValue', `${formatCount(totals.ems)} (${Number(totals.emsPercent || 0)}%)`);
-  setText('otherSplitValue', `${formatCount(totals.other)} (${Number(totals.otherPercent || 0)}%)`);
-  setWidth('fireSplitBar', Number(totals.firePercent || 0));
-  setWidth('emsSplitBar', Number(totals.emsPercent || 0));
-  setWidth('otherSplitBar', Number(totals.otherPercent || 0));
-  setText(
-    'splitSummary',
-    `${formatCount(totals.ems)} EMS / ${formatCount(totals.fire)} Fire / ${formatCount(totals.other)} Other`
-  );
-
-  setText('monthlyRange', `${oldestLabel} to Current`);
-  setText('totalCallsSubline', `${oldestLabel} to Current`);
-}
-
-function renderTypeBreakdown(typeCounts) {
-  const container = document.getElementById('typeBreakdown');
-  if (!container) return;
-  container.classList.add('exact-type-list');
-  container.dataset.categoryCount = String(CATEGORY_ORDER.length);
-
-  const rows = CATEGORY_ORDER.map((name) => ({
-    name,
-    label: CATEGORY_LABELS[name] || name,
-    value: getTypeCount(typeCounts, name)
-  }));
-  const max = Math.max(1, ...rows.map((row) => row.value));
-
-  container.innerHTML = rows.map((row) => {
-    const percent = Math.round((row.value / max) * 100);
-    const color = CATEGORY_COLORS[row.name] || '#2f80ed';
-
-    return `
-      <div class="exact-type-row">
-        <div class="exact-type-name">${row.label}</div>
-        <div class="exact-type-count">${formatCount(row.value)}</div>
-        <div class="exact-type-meter">
-          <div class="exact-type-fill" style="width:${percent}%; background:${color};"></div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function renderRecent(recent) {
-  const container = document.getElementById('recentList');
-  if (!container) return;
-
-  if (!recent?.length) {
-    container.innerHTML = '<div class="empty-state">No recent incidents found.</div>';
+/* Stacked columns, one per month. Each part sits on the one below with a small gap. */
+function renderMonthly(months) {
+  const target = element('monthlyChart');
+  if (!months.length) {
+    target.innerHTML = emptyMarkup('No monthly calls yet');
     return;
   }
 
-  container.innerHTML = recent.map((item) => `
-    <div class="recent-item">
-      <div>
-        <strong>${CATEGORY_LABELS[item.type] || item.type || 'UNCATEGORIZED'}</strong>
-        <span>${item.address || item.businessName || '--'}</span>
-      </div>
-      <small>${item.timeLabel || '--'}</small>
+  const width = Math.max(600, Math.round((target.clientWidth / Math.max(1, target.clientHeight)) * 340)) || 1000;
+  const [height, left, top, bottom] = [340, 52, 30, 30];
+  const max = Math.max(1, ...months.map((month) => Number(month.total || 0)));
+  const step = niceStep(max);
+  const ceiling = Math.ceil(max / step) * step;
+  const base = height - bottom;
+  const scale = (base - top) / ceiling;
+  const slot = (width - left) / months.length;
+  const bar = Math.min(54, slot * 0.6);
+
+  const grid = [];
+  for (let value = 0; value <= ceiling; value += step) {
+    const y = base - value * scale;
+    grid.push(`<line x1="${left}" x2="${width}" y1="${y}" y2="${y}"/><text class="tick" x="${left - 8}" y="${y + 5}" text-anchor="end">${formatCount(value)}</text>`);
+  }
+
+  const columns = months.map((month, index) => {
+    const total = Number(month.total || 0);
+    const ems = Number(month.ems || 0);
+    const fire = Number(month.fire || 0);
+    const parts = [['EMS', ems, 'ems'], ['Fire', fire, 'fire'], ['Other', Math.max(0, total - ems - fire), 'other']];
+    const x = left + slot * index + (slot - bar) / 2;
+    let y = base;
+    const marks = parts.map(([label, value, tone], part) => {
+      const full = value * scale;
+      y -= full;
+      const gap = part ? 2 : 0;
+      return full > gap
+        ? `<rect class="${tone}" x="${x}" y="${y}" width="${bar}" height="${full - gap}"><title>${label}: ${formatCount(value)}</title></rect>`
+        : '';
+    }).join('');
+    const name = String(month.month || month.date || '');
+    const label = name.charAt(0) + name.slice(1).toLowerCase();
+    return `${marks}
+      <text class="total" x="${x + bar / 2}" y="${y - 8}" text-anchor="middle">${formatCount(total)}</text>
+      <text x="${x + bar / 2}" y="${height - 6}" text-anchor="middle">${escapeHtml(label)}</text>`;
+  }).join('');
+
+  target.innerHTML = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Calls by month">${grid.join('')}${columns}</svg>`;
+}
+
+function renderTypes(counts) {
+  const rows = CALL_TYPES
+    .map(([key, label, tone]) => ({ label, tone, value: Number(counts[key] || 0) }))
+    .sort((a, b) => b.value - a.value);
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  element('typeBreakdown').innerHTML = rows.map((row) => `
+    <div class="bar-row">
+      <span>${row.label}</span>
+      <div class="bar-track">${row.value ? `<div class="${row.tone}" style="width:${(row.value / max) * 100}%"></div>` : ''}</div>
+      <strong>${formatCount(row.value)}</strong>
     </div>
   `).join('');
 }
 
-function renderHotspots(addresses) {
-  const container = document.getElementById('hotspotList');
-  if (!container) return;
-  container.classList.add('hotspot-card-list');
-
-  if (!addresses?.length) {
-    container.innerHTML = '<div class="empty-state">No address activity found.</div>';
-    return;
-  }
-
-  const max = Math.max(1, ...addresses.map((item) => Number(item.calls || 0)));
-
-  container.innerHTML = addresses.map((item, index) => {
-    const calls = Number(item.calls || 0);
-    const width = Math.round((calls / max) * 100);
-
+function renderRecent(calls) {
+  element('recentList').innerHTML = calls.length ? calls.slice(0, 5).map((call) => {
+    const [, label, tone] = CALL_TYPES.find(([key]) => key === call.type) || [null, call.type || 'Uncategorized', 'other'];
+    const [date, time] = String(call.timeLabel || '').split(', ');
+    const shortTime = String(time || '').replace(/^0/, '').replace(/:\d{2} /, ' ');
     return `
-    <div class="hotspot-card">
-      <div class="hotspot-rank">${index + 1}</div>
-      <div class="hotspot-main">
-        <div class="hotspot-address">${item.address || '--'}</div>
-        <div class="hotspot-meter"><div style="width:${width}%"></div></div>
+      <div class="call">
+        <i class="swatch ${tone}"></i>
+        <strong>${escapeHtml(call.address || call.businessName || '--')}</strong>
+        <span>${escapeHtml(label)}</span>
+        <time>${escapeHtml(`${String(date || '').replace(/\/\d{4}$/, '')} ${shortTime}`.trim() || '--')}</time>
       </div>
-      <div class="hotspot-count">
-        <strong>${formatCount(calls)}</strong>
-        <span>calls</span>
-      </div>
+    `;
+  }).join('') : emptyMarkup('No recent calls');
+}
+
+function renderHotspots(addresses) {
+  const rows = addresses.slice(0, 10);
+  const max = Math.max(1, ...rows.map((row) => Number(row.calls || 0)));
+  element('hotspotList').innerHTML = rows.length ? rows.map((row, index) => `
+    <div class="busy">
+      <span>${index + 1}</span>
+      <div>${escapeHtml(row.address || '--')}<div class="bar-track"><div style="width:${(Number(row.calls || 0) / max) * 100}%"></div></div></div>
+      <strong>${formatCount(row.calls)}</strong>
     </div>
-  `;
-  }).join('');
+  `).join('') : emptyMarkup('No address activity');
 }
 
-function renderDailyChart(daily) {
-  const canvas = document.getElementById('dailyChart');
-  if (!canvas || typeof Chart === 'undefined') return;
+let monthly = [];
 
-  const labels = (daily || []).map((item) => item.month || item.date);
-  const totals = (daily || []).map((item) => Number(item.total || 0));
-  const fire = (daily || []).map((item) => Number(item.fire || 0));
-  const medical = (daily || []).map((item) => Number(item.ems || 0));
-
-  const chartData = {
-    labels,
-    datasets: [
-      {
-        label: 'Total',
-        data: totals,
-        borderColor: '#f2b84b',
-        backgroundColor: 'rgba(242, 184, 75, 0.14)',
-        tension: 0.3,
-        fill: true
-      },
-      {
-        label: 'Medical',
-        data: medical,
-        borderColor: '#2f80ed',
-        backgroundColor: 'rgba(47, 128, 237, 0.12)',
-        tension: 0.3
-      },
-      {
-        label: 'Fire',
-        data: fire,
-        borderColor: '#e74c3c',
-        backgroundColor: 'rgba(231, 76, 60, 0.12)',
-        tension: 0.3
-      }
-    ]
-  };
-
-  if (dailyChart) {
-    dailyChart.data = chartData;
-    dailyChart.update();
-    return;
+startSlide({
+  api: '/api/analytics-dashboard',
+  fit: () => { if (monthly.length) renderMonthly(monthly); },
+  /* New calls stop arriving when Active911 cannot be read, so the totals are only saved data. */
+  stale: (data) => Boolean(data.stale || data.active911?.lastPollError),
+  render(data) {
+    const since = String(data.dateRange?.oldestLabel || '').split(',')[0];
+    monthly = data.daily || [];
+    setText('rangeText', since ? `Calls since ${since}` : 'Horn Lake Fire Department');
+    renderKpis(data.totals || {});
+    renderMonthly(monthly);
+    renderTypes(data.typeCounts || {});
+    renderRecent(data.recent || []);
+    renderHotspots(data.busiestAddresses || []);
   }
-
-  dailyChart = new Chart(canvas, {
-    type: 'line',
-    data: chartData,
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          labels: {
-            color: '#dce4ef'
-          }
-        }
-      },
-      scales: {
-        x: {
-          ticks: { color: '#a8b3c2' },
-          grid: { color: 'rgba(168, 179, 194, 0.15)' }
-        },
-        y: {
-          beginAtZero: true,
-          ticks: { color: '#a8b3c2', precision: 0 },
-          grid: { color: 'rgba(168, 179, 194, 0.15)' }
-        }
-      }
-    }
-  });
-}
-
-function renderDashboard(data) {
-  const active911Error = data.active911?.lastPollError;
-  setText('statusText', active911Error ? 'Active911 feed needs credentials' : 'Live analytics connected');
-  setText('lastUpdated', `Last Updated ${data.updatedLabel || '--'}`);
-  renderKpis(data);
-  renderDailyChart(data.daily || []);
-  renderTypeBreakdown(data.typeCounts || {});
-  renderRecent(data.recent || []);
-  renderHotspots(data.busiestAddresses || []);
-}
-
-async function refreshAnalytics() {
-  try {
-    const response = await fetch('/api/analytics-dashboard', { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Analytics HTTP ${response.status}`);
-
-    const data = await response.json();
-    if (!data.ok) throw new Error(data.error || 'Analytics response failed');
-
-    renderDashboard(data);
-  } catch (err) {
-    setText('statusText', `Analytics update failed: ${err.message}`);
-  }
-}
+});
 
 function stationTakeoverPath() {
   const path = window.location.pathname.toLowerCase();
@@ -305,14 +195,6 @@ async function checkActive911Takeover() {
   } catch (err) {
     console.warn('Active911 takeover check failed:', err.message);
   }
-}
-
-refreshAnalytics();
-setInterval(refreshAnalytics, 30000);
-
-if (new URLSearchParams(window.location.search).get('signage') === '1') {
-  document.documentElement.classList.add('signage-mode');
-  document.body.classList.add('signage-mode');
 }
 
 if (ANALYTICS_TAKEOVER_ENABLED) {

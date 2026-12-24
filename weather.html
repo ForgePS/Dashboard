@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Horn Lake Weather</title>
-  <link rel="stylesheet" href="/slides.css?v=1" />
+  <link rel="stylesheet" href="/slides.css?v=2" />
 </head>
 <body>
   <main class="slide">
@@ -23,55 +23,83 @@
 
     <section class="slide-body">
       <div class="weather">
-        <article class="card now">
-          <div id="temperature" class="temp">--°</div>
+        <article id="now" class="card now">
+          <div class="now-main">
+            <div id="temperature" class="temp">--°</div>
+            <div id="nowIcon" class="now-icon"></div>
+          </div>
           <div id="condition" class="condition">Weather not available yet</div>
-          <p id="feelsLike"></p>
-          <p id="highLow"></p>
+          <div class="now-facts">
+            <div><span>Feels like</span><strong id="feelsLike">--°</strong></div>
+            <div><span>High</span><strong id="high">--°</strong></div>
+            <div><span>Low</span><strong id="low">--°</strong></div>
+          </div>
         </article>
+
         <div class="metrics">
           <article class="card metric">
             <h2>Wind</h2>
-            <dl>
-              <dt>Speed</dt><dd id="windSpeed">--</dd>
-              <dt>Gusts</dt><dd id="windGust">--</dd>
-              <dt>Direction</dt><dd id="windDirection">--</dd>
-            </dl>
+            <div class="metric-main">
+              <strong id="windSpeed">--</strong>
+              <span id="windDirection"></span><br />
+              <span id="windGust"></span>
+            </div>
+            <svg class="compass" viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="38" fill="none" stroke="#4b5b72" stroke-width="3" />
+              <text x="60" y="15">N</text><text x="60" y="115">S</text><text x="111" y="65">E</text><text x="9" y="65">W</text>
+              <g id="windArrow" visibility="hidden"><path d="M60 30 L74 82 L60 72 L46 82 Z" fill="#66cbbf" /></g>
+            </svg>
           </article>
+
           <article class="card metric">
             <h2>Precipitation</h2>
+            <div class="metric-main">
+              <strong id="rainChance">--</strong>
+              <span>chance today</span>
+              <div class="meter"><div id="rainMeter"></div></div>
+            </div>
             <dl>
               <dt>Now</dt><dd id="currentPrecip">--</dd>
-              <dt>Last 12 hours</dt><dd id="precip12">--</dd>
-              <dt>Last 24 hours</dt><dd id="precip24">--</dd>
-              <dt>Chance today</dt><dd id="rainChance">--</dd>
+              <dt>Last 12 hr</dt><dd id="precip12">--</dd>
+              <dt>Last 24 hr</dt><dd id="precip24">--</dd>
             </dl>
           </article>
+
           <article class="card metric">
-            <h2>Air</h2>
+            <h2>Humidity</h2>
+            <div class="metric-main">
+              <strong id="humidity">--</strong>
+              <div class="meter"><div id="humidityMeter"></div></div>
+            </div>
             <dl>
-              <dt>Humidity</dt><dd id="humidity">--</dd>
               <dt>Dew point</dt><dd id="dewPoint">--</dd>
-              <dt>Pressure</dt><dd id="pressure">--</dd>
               <dt>Cloud cover</dt><dd id="cloudCover">--</dd>
+              <dt>Pressure</dt><dd id="pressure">--</dd>
             </dl>
           </article>
-          <article class="card metric">
-            <h2>Sun and air quality</h2>
-            <dl>
-              <dt>Sunrise</dt><dd id="sunrise">--</dd>
-              <dt>Sunset</dt><dd id="sunset">--</dd>
-              <dt>Air quality</dt><dd id="airQuality">--</dd>
-              <dt>UV index</dt><dd id="uvIndex">--</dd>
-            </dl>
+
+          <article class="card metric sun-tile">
+            <h2>Sun and air</h2>
+            <div>
+              <svg id="sunArc" class="sun-arc" viewBox="0 0 400 90" aria-hidden="true"></svg>
+              <div class="sun-times">
+                <div>Sunrise <strong id="sunrise">--</strong></div>
+                <div>Sunset <strong id="sunset">--</strong></div>
+              </div>
+              <div class="air">
+                <div>Air quality <strong id="airQuality">--</strong></div>
+                <div>UV index <strong id="uvIndex">--</strong></div>
+              </div>
+            </div>
           </article>
         </div>
+
         <div id="forecast" class="forecast"></div>
       </div>
     </section>
   </main>
 
-  <script src="/slides.js?v=1"></script>
-  <script src="/weather.js?v=5"></script>
+  <script src="/slides.js?v=2"></script>
+  <script src="/weather.js?v=6"></script>
 </body>
 </html>
