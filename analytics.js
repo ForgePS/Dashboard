@@ -75,8 +75,9 @@ function renderMonthly(months) {
     const marks = parts.map(([label, value, tone], part) => {
       const full = value * scale;
       y -= full;
-      const gap = part ? 2 : 0;
-      return full > gap
+      /* A small count keeps a visible sliver, so the gap never takes more than half of it. */
+      const gap = part ? Math.min(2, full / 2) : 0;
+      return full > 0
         ? `<rect class="${tone}" x="${x}" y="${y}" width="${bar}" height="${full - gap}"><title>${label}: ${formatCount(value)}</title></rect>`
         : '';
     }).join('');
