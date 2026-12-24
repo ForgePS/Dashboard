@@ -48,7 +48,7 @@ function fitSlide(box, max = 1) {
   }
 }
 
-function startSlide({ api, forceFirst = false, refreshMs = 30000, refreshWhenStale = false, initial = null, usable = () => true, render, fit }) {
+function startSlide({ api, forceFirst = false, refreshMs = 30000, refreshWhenStale = false, initial = null, usable = () => true, stale = (data) => Boolean(data.stale), render, fit }) {
   let hasData = false;
 
   function show(data, saved) {
@@ -70,7 +70,7 @@ function startSlide({ api, forceFirst = false, refreshMs = 30000, refreshWhenSta
       /* Some feeds answer ok with a placeholder when their source is down. */
       if (!data.ok || !usable(data)) throw new Error(data.error || 'No data');
 
-      show(data, Boolean(data.stale));
+      show(data, stale(data));
       return data;
     } catch (err) {
       console.error('Slide update failed:', err);
