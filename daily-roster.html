@@ -4,28 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Horn Lake Daily Roster</title>
-  <link rel="stylesheet" href="/slides.css?v=2" />
+  <link rel="stylesheet" href="/daily-roster.css?v=9" />
 </head>
 <body>
-  <main class="slide">
-    <header class="slide-head">
-      <img src="/horn-lake-logo.png" alt="Horn Lake Fire Department" />
-      <div class="slide-title">
-        <h1>Daily Roster</h1>
-        <p id="rosterDate">Loading roster</p>
+  <main class="roster-page">
+    <header class="roster-header">
+      <div class="brand">
+        <div>
+          <div id="rosterDate" class="subline">Loading roster</div>
+        </div>
       </div>
-      <div id="slideCounts" class="slide-counts"></div>
-      <div class="slide-status">
-        <div><span class="live-dot"></span><span id="statusText">Connecting</span></div>
-        <div id="updatedText"></div>
+      <div class="status">
+        <div><span class="live-dot"></span><span id="statusText">Connecting to Slate</span></div>
+        <div id="updatedText">Last Updated --</div>
       </div>
     </header>
 
-    <section id="slideBody" class="slide-body"></section>
+    <section class="roster-grid" id="rosterGrid"></section>
   </main>
 
   <!-- ROSTER_BOOTSTRAP -->
-  <script src="/slides.js?v=2"></script>
-  <script src="/daily-roster.js?v=8"></script>
+  <script src="/daily-roster.js?v=9"></script>
 </body>
 </html>

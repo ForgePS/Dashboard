@@ -1,59 +1,127 @@
-function seatMarkup(person, trade = false) {
-  const vacant = person?.isVacant;
-  const position = clean(person?.position);
-  const label = position.toUpperCase() === 'EMT DRIVER' ? 'EMT/Driver' : position;
+function text(value, fallback = '--') {
+  const clean = String(value || '').trim();
+  return clean || fallback;
+}
+
+function displayPosition(value) {
+  const clean = text(value);
+  return clean.toUpperCase() === 'EMT DRIVER' ? 'EMT/Driver' : clean;
+}
+
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+function isSignageMode() {
+  return new URLSearchParams(window.location.search).get('signage') === '1';
+}
+
+function seatMarkup(person, className = '') {
+  const isPlaceholder = person?.isPlaceholder;
+  const isVacant = person?.isVacant;
+  const name = isPlaceholder ? 'Available' : isVacant ? 'Vacant' : text(person?.name);
+  const position = isPlaceholder ? '1/2 Shift / Trade' : displayPosition(person?.position);
+  const classes = ['seat', className, isVacant ? 'vacant' : '', isPlaceholder ? 'trade' : '']
+    .filter(Boolean)
+    .join(' ');
+
   return `
-    <div class="seat ${vacant ? 'vacant' : ''} ${trade ? 'trade' : ''}">
-      <strong>${escapeHtml(vacant ? 'Vacant' : clean(person?.name) || '--')}</strong>
-      <span>${escapeHtml(label || '--')}</span>
+    <div class="${classes}">
+      <div class="seat-name">${name}</div>
+      <div class="seat-position">${position}</div>
     </div>
   `;
 }
 
-function rigMarkup(rig) {
-  const support = (rig.supportRows || []).filter((person) => !person.isPlaceholder);
+function apparatusMarkup(apparatus, unit = false) {
+  if (!apparatus) return '<div class="station-card empty"></div>';
+
+  const personnel = apparatus.personnel || [];
+  const support = (apparatus.supportRows || []).filter((person) => !person.isPlaceholder);
+
   return `
-    <article class="card rig">
-      <h3>${escapeHtml(clean(rig.name) || '--')}</h3>
-      <div class="seats">
-        ${(rig.personnel || []).map((person) => seatMarkup(person)).join('')}
-        ${support.length ? `<div class="support-title">1/2 shifts and trades</div>${support.map((person) => seatMarkup(person, true)).join('')}` : ''}
+    <section class="apparatus">
+      <div class="apparatus-head">
+        <h3>${text(apparatus.name)}</h3>
+        <span class="shift">${text(apparatus.shift, '')}</span>
       </div>
-    </article>
+      <div class="seat-grid">
+        ${personnel.map((person) => seatMarkup(person)).join('')}
+      </div>
+      ${support.length ? `
+        <div class="support-title">1/2 Shifts & Trades</div>
+        <div class="support-grid">
+          ${support.map((person) => seatMarkup(person, 'trade')).join('')}
+        </div>
+      ` : ''}
+    </section>
   `;
 }
 
-const body = document.getElementById('slideBody');
-const fitRoster = () => fitSlide(body, 1.2);
+function stationMarkup(row) {
+  return `
+    <section class="station-row">
+      <div class="station-card">
+        ${(row.left || []).map((apparatus) => apparatusMarkup({
+          ...apparatus,
+          shift: ''
+        })).join('')}
+      </div>
+      <div class="unit-card ${row.right ? '' : 'empty'}">
+        ${row.right ? `
+          ${apparatusMarkup({ ...row.right, shift: '' }, true)}
+        ` : ''}
+      </div>
+    </section>
+  `;
+}
 
 function renderRoster(data) {
-  const rows = data.rows || [];
-  const isCommand = (row) => !row.right && /battalion/i.test(row.station || '');
-  const stations = rows.filter((row) => !isCommand(row));
-  const rigs = (row) => [...(row.left || []), row.right].filter(Boolean);
-  const vacant = rows.flatMap(rigs).flatMap((rig) => rig.personnel || []).filter((person) => person.isVacant).length;
+  const grid = document.getElementById('rosterGrid');
+  if (!grid) return;
 
   setText('rosterDate', data.dateLabel || 'Daily roster');
-  renderCounts([['Open seats', vacant, vacant ? 'bad' : '']]);
-  body.innerHTML = rows.length ? `
-    <div class="roster">
-      <div class="roster-top">${rows.filter(isCommand).flatMap(rigs).map(rigMarkup).join('')}</div>
-      <div class="roster-stations" style="--cols:${stations.length || 1}">
-        ${stations.map((row) => `
-          <section class="station">
-            <h2>${escapeHtml(row.station || '')}</h2>
-            ${rigs(row).map(rigMarkup).join('')}
-          </section>
-        `).join('')}
-      </div>
-    </div>
-  ` : emptyMarkup('Roster not available');
+  setText('updatedText', `Last Updated ${data.updatedLabel || '--'}`);
+  setText('statusText', data.stale ? 'Showing cached Slate roster' : 'Live Slate roster connected');
+
+  grid.innerHTML = (data.rows || []).map(stationMarkup).join('');
 }
 
-startSlide({
-  api: '/api/daily-roster',
-  initial: window.__ROSTER_BOOTSTRAP__, /* the server puts the last roster in the page */
-  fit: fitRoster,
-  render: renderRoster,
-  refreshWhenStale: true
-});
+async function refreshRoster(force = false) {
+  try {
+    const response = await fetch(`/api/daily-roster${force ? '?force=true' : ''}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Roster HTTP ${response.status}`);
+
+    const data = await response.json();
+    if (!data.ok) throw new Error(data.error || 'Roster response failed');
+
+    renderRoster(data);
+    return data;
+  } catch (err) {
+    const grid = document.getElementById('rosterGrid');
+    setText('statusText', 'Roster update failed');
+    if (grid && !grid.querySelector('.station-row')) {
+      grid.innerHTML = `<div class="error">${err.message}</div>`;
+    }
+    return null;
+  }
+}
+
+async function initRoster() {
+  if (isSignageMode()) {
+    document.body.classList.add('signage-mode');
+  }
+
+  if (window.__ROSTER_BOOTSTRAP__?.ok) {
+    renderRoster(window.__ROSTER_BOOTSTRAP__);
+  }
+
+  const cached = await refreshRoster(false);
+  if (!cached?.stale) return;
+
+  await refreshRoster(true);
+}
+
+initRoster();
+setInterval(() => refreshRoster(false), 30000);

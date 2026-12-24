@@ -73,10 +73,11 @@ function renderMonthly(months) {
     const x = left + slot * index + (slot - bar) / 2;
     let y = base;
     const marks = parts.map(([label, value, tone], part) => {
-      const full = value * scale;
+      /* Even one call gets a part tall enough to see on a TV. The label above has the exact total. */
+      const full = value > 0 ? Math.max(5, value * scale) : 0;
       y -= full;
       const gap = part ? 2 : 0;
-      return full > gap
+      return full > 0
         ? `<rect class="${tone}" x="${x}" y="${y}" width="${bar}" height="${full - gap}"><title>${label}: ${formatCount(value)}</title></rect>`
         : '';
     }).join('');
