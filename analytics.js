@@ -14,7 +14,14 @@ const ACTIVE911_TAKEOVER_DURATION_MS =
   Number(new URLSearchParams(window.location.search).get('takeoverMinutes') || 5) * 60 * 1000;
 const ANALYTICS_TAKEOVER_ENABLED =
   new URLSearchParams(window.location.search).get('takeover') === '1';
-let lastTakeoverAlertId = sessionStorage.getItem('lastTakeoverAlertId') || '';
+
+/* Some station players block storage for pages shown inside another page, and then even reading it throws. */
+let lastTakeoverAlertId = '';
+try {
+  lastTakeoverAlertId = sessionStorage.getItem('lastTakeoverAlertId') || '';
+} catch (err) {
+  console.warn('Browser storage is blocked:', err.message);
+}
 
 const formatCount = (value) => numberFormat.format(Number(value || 0));
 const element = (id) => document.getElementById(id);
@@ -190,7 +197,11 @@ async function checkActive911Takeover() {
 
     if (latest.id !== lastTakeoverAlertId) {
       lastTakeoverAlertId = latest.id;
-      sessionStorage.setItem('lastTakeoverAlertId', latest.id);
+      try {
+        sessionStorage.setItem('lastTakeoverAlertId', latest.id);
+      } catch (err) {
+        console.warn('Browser storage is blocked:', err.message);
+      }
       window.location.href = stationTakeoverPath();
     }
   } catch (err) {
