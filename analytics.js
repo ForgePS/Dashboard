@@ -148,9 +148,9 @@ startSlide({
   /* New calls stop arriving when Active911 cannot be read, so the totals are only saved data. */
   stale: (data) => Boolean(data.stale || data.active911?.lastPollError),
   render(data) {
-    const since = String(data.dateRange?.oldestLabel || '').split(',')[0];
+    const [year, month, day] = String(data.historyStart || '').split(' ')[0].split('-');
     monthly = data.daily || [];
-    setText('rangeText', since ? `Calls since ${since}` : 'Horn Lake Fire Department');
+    setText('rangeText', day ? `Calls since ${month}/${day}/${year}` : 'Horn Lake Fire Department');
     renderKpis(data.totals || {});
     renderMonthly(monthly);
     renderTypes(data.typeCounts || {});
