@@ -230,10 +230,6 @@ const ACTIVE911_BACKFILL_START =
   process.env.ACTIVE911_BACKFILL_START ||
   '2026-01-01 00:00:01';
 
-const ANALYTICS_HISTORY_START =
-  process.env.ANALYTICS_HISTORY_START ||
-  ACTIVE911_BACKFILL_START;
-
 const ACTIVE911_BACKFILL_LIMIT = Number(process.env.ACTIVE911_BACKFILL_LIMIT || 10000);
 
 let active911AccessToken = ACTIVE911_ACCESS_TOKEN;
@@ -360,6 +356,11 @@ function getCentralMonthParts(value) {
   const month = parts.find((part) => part.type === 'month')?.value;
 
   return { year, month, key: `${year}-${month}` };
+}
+
+// Analytics count the current year only, so they start over each January 1 at 0000 Central.
+function getAnalyticsYearStart() {
+  return `${getCentralMonthParts(new Date()).year}-01-01 00:00:00`;
 }
 
 function getCurrentCentralDateStart() {
@@ -2459,19 +2460,15 @@ function loadHistoricalAddressRows() {
 }
 
 function getHistoricalMonthlyAnalyticsRows() {
-  const start = parseCentralDateTime(ANALYTICS_HISTORY_START);
-  const startParts = Number.isNaN(start.getTime()) ? { key: '2026-01' } : getCentralMonthParts(start);
+  const startKey = getAnalyticsYearStart().slice(0, 7);
 
   return loadHistoricalMonthlyRows()
-    .filter((row) => row.monthKey >= startParts.key);
+    .filter((row) => row.monthKey >= startKey);
 }
 
-async function getAnalyticsHistory(options = {}) {
-  const start = parseCentralDateTime(ANALYTICS_HISTORY_START);
-  const startMs = start.getTime();
+// Every stored call from every year, newest first.
+async function getAllIncidents(options = {}) {
   const historicalIncidentRows = options.historicalIncidentRows || loadHistoricalIncidentRows();
-  const historicalMonthlyRows = options.historicalMonthlyRows || getHistoricalMonthlyAnalyticsRows();
-  const historicalCallTypeRows = options.historicalCallTypeRows || loadHistoricalCallTypeRows();
   const persistedIncidentRows = options.persistedIncidentRows || await loadPersistedIncidents();
   const liveStartText = HISTORICAL_LIVE_START || '';
   const liveStart = liveStartText ? parseCentralDateTime(liveStartText) : null;
@@ -2509,18 +2506,17 @@ async function getAnalyticsHistory(options = {}) {
   }
 
   return [...unique.values()]
-    .filter((incident) => {
-      if (!Number.isFinite(startMs)) return true;
-      if (!incident.sent) return false;
+    .filter((incident) => incident.sent && !Number.isNaN(new Date(incident.sent).getTime()))
+    .sort((a, b) => new Date(b.sent).getTime() - new Date(a.sent).getTime());
+}
 
-      const sent = new Date(incident.sent);
-      return !Number.isNaN(sent.getTime()) && sent >= start;
-    })
-    .sort((a, b) => {
-      const aTime = new Date(a.sent || 0).getTime();
-      const bTime = new Date(b.sent || 0).getTime();
-      return bTime - aTime;
-    });
+function incidentsSince(incidents, startText) {
+  const start = parseCentralDateTime(startText);
+  return incidents.filter((incident) => new Date(incident.sent) >= start);
+}
+
+async function getAnalyticsHistory(options = {}) {
+  return incidentsSince(await getAllIncidents(options), getAnalyticsYearStart());
 }
 
 function getIncidentDateRange(history) {
@@ -2540,28 +2536,18 @@ function getIncidentDateRange(history) {
   };
 }
 
-function generateTotals(history, monthlyRows = [], callTypeRows = []) {
+function generateTotals(history, monthlyRows = []) {
   const monthlyTotal = monthlyRows.reduce((sum, row) => sum + row.total, 0);
   const monthlyFire = monthlyRows.reduce((sum, row) => sum + row.fire, 0);
   const monthlyEms = monthlyRows.reduce((sum, row) => sum + row.ems, 0);
   const monthlyOther = monthlyRows.reduce((sum, row) => sum + row.other, 0);
-  const typeTotal = callTypeRows.reduce((sum, row) => sum + row.volume, 0);
-  const typeFire = callTypeRows
-    .filter((row) => row.type === INCIDENT_TYPE_CATEGORIES.fire)
-    .reduce((sum, row) => sum + row.volume, 0);
-  const typeEms = callTypeRows
-    .filter((row) => row.type === INCIDENT_TYPE_CATEGORIES.medical)
-    .reduce((sum, row) => sum + row.volume, 0);
-  const typeOther = callTypeRows
-    .filter((row) => row.type !== INCIDENT_TYPE_CATEGORIES.fire && row.type !== INCIDENT_TYPE_CATEGORIES.medical)
-    .reduce((sum, row) => sum + row.volume, 0);
 
-  const total = history.length + monthlyTotal + typeTotal;
-  const fire = history.filter((i) => i.type === INCIDENT_TYPE_CATEGORIES.fire).length + monthlyFire + typeFire;
-  const ems = history.filter((i) => i.type === INCIDENT_TYPE_CATEGORIES.medical).length + monthlyEms + typeEms;
+  const total = history.length + monthlyTotal;
+  const fire = history.filter((i) => i.type === INCIDENT_TYPE_CATEGORIES.fire).length + monthlyFire;
+  const ems = history.filter((i) => i.type === INCIDENT_TYPE_CATEGORIES.medical).length + monthlyEms;
   const other = history
     .filter((i) => i.type !== INCIDENT_TYPE_CATEGORIES.fire && i.type !== INCIDENT_TYPE_CATEGORIES.medical)
-    .length + monthlyOther + typeOther;
+    .length + monthlyOther;
 
   return {
     total,
@@ -2574,7 +2560,7 @@ function generateTotals(history, monthlyRows = [], callTypeRows = []) {
   };
 }
 
-function generateTypeCounts(history, monthlyRows = [], callTypeRows = []) {
+function generateTypeCounts(history, monthlyRows = []) {
   const counts = {
     [INCIDENT_TYPE_CATEGORIES.medical]: 0,
     [INCIDENT_TYPE_CATEGORIES.fire]: 0,
@@ -2597,32 +2583,18 @@ function generateTypeCounts(history, monthlyRows = [], callTypeRows = []) {
     counts[INCIDENT_TYPE_CATEGORIES.uncategorized] += row.other;
   }
 
-  for (const row of callTypeRows) {
-    const type = String(row.type || '');
-    if (Object.prototype.hasOwnProperty.call(counts, type)) counts[type] += row.volume;
-    else counts[INCIDENT_TYPE_CATEGORIES.uncategorized] += row.volume;
-  }
-
   return counts;
 }
 
-function generateBusiestAddresses(history, addressRows = []) {
+function generateBusiestAddresses(history) {
   const counts = {};
   const cities = {};
 
-  // History is the authoritative current total; keep CSV as a floor for gaps only.
   for (const incident of history) {
     const address = String(incident.address || '').trim();
     if (!address) continue;
     counts[address] = (counts[address] || 0) + 1;
     if (incident.city) cities[address] = incident.city;
-  }
-
-  for (const row of addressRows || []) {
-    const address = String(row.address || '').trim();
-    if (!address) continue;
-    counts[address] = Math.max(counts[address] || 0, Number(row.calls || 0));
-    if (row.city && !cities[address]) cities[address] = row.city;
   }
 
   return Object.entries(counts)
@@ -2631,12 +2603,10 @@ function generateBusiestAddresses(history, addressRows = []) {
     .slice(0, 10);
 }
 
-function generateDailyStats(history, monthlyRows = []) {
+function generateDailyStats(history, monthlyRows = [], startText = getAnalyticsYearStart()) {
   const months = [];
   const monthLookup = {};
-  const start = parseCentralDateTime(ANALYTICS_HISTORY_START);
-  const startDate = Number.isNaN(start.getTime()) ? new Date('2026-01-01T06:00:01.000Z') : start;
-  const startParts = getCentralMonthParts(startDate);
+  const startParts = getCentralMonthParts(parseCentralDateTime(startText));
   const currentParts = getCentralMonthParts(new Date());
   const endYear = Number(currentParts.year);
   const endMonth = Number(currentParts.month);
@@ -2719,32 +2689,30 @@ function generateDailyStats(history, monthlyRows = []) {
 }
 
 async function buildAnalyticsDashboard(recentLimit = 5) {
+  const historyStart = getAnalyticsYearStart();
   const historicalIncidentRows = loadHistoricalIncidentRows();
   const monthlyFileRows = getHistoricalMonthlyAnalyticsRows();
+  // The call type and address CSVs are 2026 totals without dates, so they cannot count toward a year.
   const callTypeFileRows = loadHistoricalCallTypeRows();
+  const addressRows = loadHistoricalAddressRows();
   // When incident-level history exists, do not also layer aggregate CSVs into totals.
   const monthlyRows = historicalIncidentRows.length ? [] : monthlyFileRows;
-  const callTypeRows = historicalIncidentRows.length ? [] : callTypeFileRows;
-  const addressRows = loadHistoricalAddressRows();
   const persistedIncidentRows = await loadPersistedIncidents();
-  const history = await getAnalyticsHistory({
-    historicalIncidentRows,
-    historicalMonthlyRows: monthlyRows,
-    historicalCallTypeRows: callTypeRows,
-    persistedIncidentRows
-  });
-  const totals = generateTotals(history, monthlyRows, callTypeRows);
+  const allIncidents = await getAllIncidents({ historicalIncidentRows, persistedIncidentRows });
+  const history = incidentsSince(allIncidents, historyStart);
+  const totals = generateTotals(history, monthlyRows);
 
   return {
     ok: true,
     updated: nowIso(),
     updatedLabel: formatCentralDateTime(new Date()),
-    historyStart: ANALYTICS_HISTORY_START,
+    historyStart,
     dateRange: getIncidentDateRange(history),
     totals,
-    typeCounts: generateTypeCounts(history, monthlyRows, callTypeRows),
-    busiestAddresses: generateBusiestAddresses(history, addressRows),
-    recent: history.slice(0, recentLimit).map((item) => ({
+    typeCounts: generateTypeCounts(history, monthlyRows),
+    busiestAddresses: generateBusiestAddresses(history),
+    // Recent calls carry over the new year, so the list is not empty on January 1.
+    recent: allIncidents.slice(0, recentLimit).map((item) => ({
       type: item.type || INCIDENT_TYPE_CATEGORIES.uncategorized,
       rawType: item.rawType || '',
       address: item.address || '',
@@ -2757,7 +2725,7 @@ async function buildAnalyticsDashboard(recentLimit = 5) {
       timeLabel: item.sent ? formatCentralDateTime(item.sent) : '',
       details: item.detailSnippet || item.rawType || item.cadCode || ''
     })),
-    daily: generateDailyStats(history, monthlyFileRows),
+    daily: generateDailyStats(history, monthlyFileRows, historyStart),
     historicalCsv: {
       incidentsFile: HISTORICAL_INCIDENTS_CSV_FILE,
       monthlyFile: HISTORICAL_MONTHLY_CSV_FILE,
@@ -2767,7 +2735,7 @@ async function buildAnalyticsDashboard(recentLimit = 5) {
       monthlyRows: monthlyFileRows.length,
       monthlyRowsUsed: monthlyRows.length,
       callTypeRows: callTypeFileRows.length,
-      callTypeRowsUsed: callTypeRows.length,
+      callTypeRowsUsed: 0,
       addressRows: addressRows.length,
       liveIncidentRows: persistedIncidentRows.length,
       memoryIncidentRows: incidentHistory.length,
@@ -2781,13 +2749,19 @@ const ANALYTICS_CACHE_COLLECTION = 'dashboardCache';
 const ANALYTICS_CACHE_DOC = 'analytics';
 let analyticsRefresh = null;
 
+// Totals cached or saved before January 1 must not show in the new year.
+function isThisYearsAnalytics(data) {
+  return data?.historyStart === getAnalyticsYearStart();
+}
+
 // The last totals are also kept in Firestore, so a server that just started has something to show.
 async function loadSavedAnalyticsDashboard() {
   if (!firestoreDb) return null;
 
   try {
     const doc = await firestoreDb.collection(ANALYTICS_CACHE_COLLECTION).doc(ANALYTICS_CACHE_DOC).get();
-    return doc.exists ? JSON.parse(doc.data().json) : null;
+    const data = doc.exists ? JSON.parse(doc.data().json) : null;
+    return isThisYearsAnalytics(data) ? data : null;
   } catch (err) {
     console.error('Failed to load saved analytics:', err.message);
     return null;
@@ -2811,7 +2785,8 @@ async function buildAndCacheAnalyticsDashboard(recentLimit) {
   const data = await buildAnalyticsDashboard(recentLimit);
   // No live rows means Firestore could not be read, and totals without them would be far too low.
   if (firestoreDb && !data.historicalCsv.liveIncidentRows) {
-    return analyticsDashboardCache.data || (await loadSavedAnalyticsDashboard()) || data;
+    const cached = isThisYearsAnalytics(analyticsDashboardCache.data) ? analyticsDashboardCache.data : null;
+    return cached || (await loadSavedAnalyticsDashboard()) || data;
   }
 
   analyticsDashboardCache = { loadedAt: Date.now(), data };
@@ -2833,6 +2808,10 @@ function refreshAnalyticsDashboard(recentLimit) {
 // so it gets the last totals right away and the refreshed ones the next time it asks.
 async function getCachedAnalyticsDashboard(recentLimit = 5, force = false) {
   if (force) return refreshAnalyticsDashboard(recentLimit);
+
+  if (analyticsDashboardCache.data && !isThisYearsAnalytics(analyticsDashboardCache.data)) {
+    analyticsDashboardCache = { loadedAt: 0, data: null };
+  }
 
   const isStale = Date.now() - analyticsDashboardCache.loadedAt >= ANALYTICS_DASHBOARD_CACHE_MS;
   const refresh = isStale ? refreshAnalyticsDashboard(recentLimit) : null;
@@ -3532,15 +3511,9 @@ app.get('/api/historical-debug', async (req, res) => {
     const historicalIncidentRows = loadHistoricalIncidentRows();
     const monthlyRows = getHistoricalMonthlyAnalyticsRows();
     const callTypeFileRows = loadHistoricalCallTypeRows();
-    const callTypeRows = historicalIncidentRows.length ? [] : callTypeFileRows;
     const addressRows = loadHistoricalAddressRows();
     const persistedIncidentRows = await loadPersistedIncidents();
-    const history = await getAnalyticsHistory({
-      historicalIncidentRows,
-      historicalMonthlyRows: monthlyRows,
-      historicalCallTypeRows: callTypeRows,
-      persistedIncidentRows
-    });
+    const history = await getAnalyticsHistory({ historicalIncidentRows, persistedIncidentRows });
     res.json({
       ok: true,
       files: {
@@ -3558,7 +3531,7 @@ app.get('/api/historical-debug', async (req, res) => {
           path: HISTORICAL_CALL_TYPE_CSV_FILE,
           exists: fs.existsSync(HISTORICAL_CALL_TYPE_CSV_FILE),
           rows: callTypeFileRows.length,
-          rowsUsedInTotals: callTypeRows.length
+          rowsUsedInTotals: 0
         },
         address: {
           path: HISTORICAL_ADDRESS_CSV_FILE,
@@ -3573,7 +3546,7 @@ app.get('/api/historical-debug', async (req, res) => {
       },
       analyticsRows: history.length,
       dateRange: getIncidentDateRange(history),
-      totals: generateTotals(history, monthlyRows, callTypeRows),
+      totals: generateTotals(history, monthlyRows),
       firstRecent: history.slice(0, 3).map((incident) => ({
         id: incident.id,
         type: incident.type,
